@@ -6,20 +6,21 @@ import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
-import { crashes, launch, sampleWeather, sleep, waitFor } from './helper.mjs'
+import { closeAll, crashes, launch, sampleWeather, sleep, waitFor } from './helper.mjs'
 
 if (process.platform !== 'win32') { console.error('These checks need Windows.'); process.exit(2) }
 const at = process.argv.indexOf('--setup')
 if (at < 0) { console.error('Add --setup <path of the installer>.'); process.exit(2) }
 const setup = path.resolve(process.argv[at + 1])
-const folder = path.join(os.tmpdir(), 'ambient-installed', 'Ambient ঘড়ি') // a Bangla folder name on purpose
+const folder = path.join(fs.realpathSync.native(os.tmpdir()), 'ambient-installed', 'Ambient ঘড়ি') // a Bangla folder name on purpose
 const exe = path.join(folder, 'Ambient Display.exe'), scr = path.join(folder, 'AmbientDisplay.scr')
 const shots = path.resolve('test-results'); fs.mkdirSync(shots, { recursive: true })
 
 const koffi = createRequire(import.meta.url)('koffi')
 const user32 = koffi.load('user32.dll')
 const mouseEvent = user32.func('void __stdcall mouse_event(uint32_t flags, int32_t dx, int32_t dy, uint32_t data, uintptr_t extra)')
-const moveMouse = async () => { for (let i = 0; i < 12; i++) { mouseEvent(1, i % 2 ? 60 : 40, 30, 0, 0); await sleep(40) } }
+/** There and back, because a pointer that already rests in a corner of the screen cannot move further into it. */
+const moveMouse = async () => { for (let i = 0; i < 12; i++) { const way = i < 6 ? 1 : -1; mouseEvent(1, way * (i % 2 ? 60 : 40), way * 30, 0, 0); await sleep(40) } }
 
 const DESKTOP = 'HKCU:\\Control Panel\\Desktop', RUN = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run'
 const ps = (code) => execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `[Console]::OutputEncoding=[Text.Encoding]::UTF8; ${code}`], { encoding: 'utf8' }).trim()
@@ -93,7 +94,7 @@ const checks = [
     await waitFor(() => ended, 'mouse movement did not end the screensaver', 15_000)
   }],
   ['gets live weather, finds places and reads the online holiday calendar', async () => {
-    const { app } = await start({ weather: undefined })
+    const { app } = await start({ weather: null })
     const w = await waitFor(() => app.evaluate(() => { const s = globalThis.ambientTest.weather.state; return s.data ?? (s.error ? s : null) }), 'no weather', 30_000)
     yes(!w.error, `weather: ${w.error}`)
     yes(w.current.temp > -5 && w.current.temp < 50 && w.daily.length >= 5, `strange weather: ${JSON.stringify(w)}`)
@@ -105,12 +106,13 @@ const checks = [
     const p = app.windows()[0]; if (p) { await sleep(1000); await p.screenshot({ path: path.join(shots, 'live-weather.png') }) }
     await app.close()
   }],
-  ['notices a real lock', async () => {
+  ['opens behind the lock screen after a real lock', async () => {
     const { app } = await start({ args: ['--hidden'] })
     execFileSync('rundll32.exe', ['user32.dll,LockWorkStation'])
     const seen = await waitFor(() => app.evaluate(() => globalThis.ambientTest.watcher.locked), 'lock', 8000).catch(() => false)
-    await app.close()
     if (!seen) throw new Skip('this computer did not lock its session')
+    eq(await mode(app), 'welcome', 'the display behind the lock screen')
+    await app.close()
   }],
   ['uninstalls and leaves nothing behind in Windows', async () => {
     const { app } = await start({ args: ['--hidden'] })
@@ -133,6 +135,7 @@ for (const [name, fn] of checks) {
   } catch (e) {
     if (e instanceof Skip) { skipped++; console.log(`SKIP ${name}: ${e.message}`) } else { failed++; console.log(`FAIL ${name}\n     ${String(e.message).split('\n').slice(0, 6).join('\n     ')}`) }
   }
+  await closeAll()
 }
 console.log(`${checks.length - failed - skipped} passed, ${failed} failed, ${skipped} could not run, on ${os.version()} ${os.release()}`)
 process.exit(failed ? 1 : 0)

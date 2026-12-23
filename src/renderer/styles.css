@@ -14,7 +14,7 @@ body { color-scheme: dark; background: #000; color: #fff; user-select: none; ove
 .dashboard button:disabled { cursor: inherit; }
 .dashboard button:focus-visible, .toolbar button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: 6px; }
 
-.clock { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.clock { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; line-height: 1; white-space: nowrap; font-variant-numeric: lining-nums tabular-nums; }
 .clock-row { display: inline-flex; align-items: baseline; }
 .clock-digit { display: inline-block; }
 .clock-glyph { display: inline-block; padding: 0.06em 0; }
@@ -33,7 +33,7 @@ body { color-scheme: dark; background: #000; color: #fff; user-select: none; ove
 .datebar-line { width: 5.5em; height: max(1px, 0.06em); background: linear-gradient(90deg, transparent, #cfe0ff); }
 .datebar-line.flip { transform: scaleX(-1); }
 
-.cal { height: 100%; display: flex; flex-direction: column; padding: calc(0.75em * var(--pad)) calc(0.95em * var(--pad)) calc(0.6em * var(--pad)); --tone: var(--accent); }
+.cal { font-variant-numeric: lining-nums; height: 100%; display: flex; flex-direction: column; padding: calc(0.75em * var(--pad)) calc(0.95em * var(--pad)) calc(0.6em * var(--pad)); --tone: var(--accent); }
 .cal-bangla { --tone: var(--accent-bn); }
 .cal-hijri { --tone: var(--accent-hj); }
 .cal-title { display: flex; justify-content: center; align-items: center; gap: 0.8em; font-size: 1.45em; font-weight: 500; line-height: 1.5; white-space: nowrap; }

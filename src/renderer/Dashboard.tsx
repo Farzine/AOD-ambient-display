@@ -201,7 +201,7 @@ function MonthPanel({ kind, s, today, hijri, occasions, interactive }: Ctx & { k
   const tone = (d: number) => { const i = cal.weekend.indexOf(d); return i < 0 ? '' : i === 0 ? 'we1' : 'we2' }
   const Icon = kind === 'bangla' ? LeafIcon : kind === 'hijri' ? MosqueIcon : CalendarIcon
   return (
-    <div className={`cal cal-${kind}`}>
+    <div className={`cal cal-${kind}`} style={cal.fonts[kind] ? { fontFamily: fontStack(cal.fonts[kind]) } : undefined}>
       <header className="cal-title"><Icon /><span>{kind === 'bangla' ? 'বাংলা ক্যালেন্ডার' : kind === 'hijri' ? (cal.hijriMonth === 'arabic' ? 'التقويم الهجري' : cal.hijriMonth === 'bangla' ? 'হিজরি ক্যালেন্ডার' : 'Islamic (Hijri) Calendar') : 'Gregorian Calendar'}</span></header>
       <div className={`cal-nav ${cal.colorHeader ? 'tinted' : ''}`}>
         <button type="button" disabled={!interactive} aria-label="Previous month" onClick={() => setOffset((o) => o - 1)}><LeftIcon /></button>

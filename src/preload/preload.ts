@@ -18,7 +18,7 @@ const api: AmbientApi = {
   updateHolidays: call('update-holidays'), importHolidays: call('import-holidays'), resetHolidays: call('reset-holidays'),
   addImages: call('add-images'), listImages: call('list-images'), removeImage: call('remove-image'), chooseFolder: call('choose-folder'), slides: call('slides'),
   importLearning: call('import-learning'), exportLearning: call('export-learning'),
-  displays: call('displays'), saver: call('saver'), setSaver: call('set-saver'), openSaverPanel: call('open-saver-panel'), shortcutOk: call('shortcut-ok'),
+  displays: call('displays'), saver: call('saver'), setSaver: call('set-saver'), lockNow: call('lock-now'), openSaverPanel: call('open-saver-panel'), shortcutOk: call('shortcut-ok'),
   info: call('info'), updateState: call('update-state'), checkUpdate: call('check-update'), installUpdate: call('install-update'), openData: call('open-data'), openLink: call('open-link'),
 }
 contextBridge.exposeInMainWorld('ambient', api)

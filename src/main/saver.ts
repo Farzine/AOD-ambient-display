@@ -31,8 +31,9 @@ export async function disableSaver() {
   if (!same(regRead(DESKTOP, 'SCRNSAVE.EXE'))) return
   const old: Record<string, string> = {}
   for (const n of NAMES) old[n] = regRead(BACKUP, n) ?? ''
-  for (const n of NAMES) { if (old[n]) regWrite(DESKTOP, n, old[n]); else regDelete(DESKTOP, n) }
+  // Before the registry values, because Windows writes its own ones here.
   applySaver(!!old['SCRNSAVE.EXE'] && old.ScreenSaveActive !== '0', Number(old.ScreenSaveTimeOut) || 900, old.ScreenSaverIsSecure === '1')
+  for (const n of NAMES) { if (old[n]) regWrite(DESKTOP, n, old[n]); else regDelete(DESKTOP, n) }
 }
 /** True if Windows locks this PC through a password-protected screensaver. Keeping the display awake would stop that lock. */
 export async function locksWithSaver(): Promise<boolean> {

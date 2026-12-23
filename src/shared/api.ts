@@ -44,6 +44,7 @@ export interface AmbientApi {
   displays(): Promise<DisplayInfo[]>
   saver(): Promise<SaverStatus>
   setSaver(on: boolean): Promise<Result>
+  lockNow(): Promise<Result>
   openSaverPanel(): Promise<void>
   shortcutOk(): Promise<boolean>
   info(): Promise<AppInfo>

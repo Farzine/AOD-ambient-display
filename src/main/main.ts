@@ -11,6 +11,7 @@ import { disableSaver, enableSaver, saverStatus } from './saver'
 import { HolidayService, WeatherService } from './services'
 import { readJson, writeAtomic } from './store'
 import { Watcher } from './watcher'
+import { nativeReady, startSaver } from './win32'
 
 const args = process.argv.slice(1).map((a) => a.toLowerCase())
 /** Started by AmbientDisplay.scr. Runs beside the tray app, because Windows may use a separate secure desktop. */
@@ -85,6 +86,15 @@ function syncSaver(previous: Settings['windows']['engine']): Promise<Result> {
   })
   return saverWork
 }
+/** Windows only lets a password-protected screensaver show on a locked PC, so this turns that on and starts it. */
+async function lockNow(): Promise<Result> {
+  const { engine, screensaverSecure } = settings.windows
+  if (engine === 'windows' && screensaverSecure) void syncSaver(engine)
+  else setSettings(mergePatch(settings, { windows: { engine: 'windows', screensaverSecure: true } }))
+  const r = await saverWork
+  try { if (r.ok) startSaver() } catch (e) { return fail(e) }
+  return r
+}
 function applyAutostart() {
   if (process.platform !== 'win32' || !app.isPackaged) return
   app.setLoginItemSettings({ openAtLogin: settings.windows.autostart, path: process.env.PORTABLE_EXECUTABLE_FILE || process.execPath, args: settings.windows.startHidden ? ['--hidden'] : ['--show'] })
@@ -144,6 +154,7 @@ function buildTray() {
   const paused = !!watcher && Date.now() < watcher.pausedUntil
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Show display', click: () => displays.show('manual') },
+    { label: 'Lock PC and show display', click: () => void lockNow().then((r) => { if (!r.ok) void dialog.showMessageBox({ type: 'info', title: NAME, message: r.message }) }) },
     { label: 'Settings', click: openSettings },
     { type: 'separator' },
     { label: paused ? 'Turn automatic display back on' : 'Pause automatic display for 1 hour', click: () => { watcher!.pausedUntil = paused ? 0 : Date.now() + 3_600_000; buildTray(); if (!paused) setTimeout(buildTray, 3_600_500) } },
@@ -276,6 +287,7 @@ function handlers() {
     setSettings(mergePatch(settings, { windows: { engine: want } }))
     return saverWork
   })
+  on('lock-now', lockNow)
   on('open-saver-panel', () => shell.openExternal('ms-settings:lockscreen'))
   on('shortcut-ok', () => shortcutOk)
   on('info', () => ({ version: app.getVersion(), electron: process.versions.electron, portable: !!process.env.PORTABLE_EXECUTABLE_FILE, platform: process.platform, dataFolder: dataDir }))
@@ -322,5 +334,5 @@ async function start() {
   setTimeout(() => void holidays.autoUpdate(), 20_000)
   open(args)
   // Only for the automated tests, which start the app with a separate data folder.
-  if (process.env.AMBIENT_TEST === '1') Object.assign(globalThis, { ambientTest: { displays, watcher, weather, holidays, settings: () => settings, change: (p: DeepPartial<Settings>) => setSettings(mergePatch(settings, p)), net } })
+  if (process.env.AMBIENT_TEST === '1') Object.assign(globalThis, { ambientTest: { displays, watcher, weather, holidays, nativeReady, settings: () => settings, change: (p: DeepPartial<Settings>) => setSettings(mergePatch(settings, p)), net } })
 }

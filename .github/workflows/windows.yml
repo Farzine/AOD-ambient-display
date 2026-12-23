@@ -9,13 +9,13 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npm test
       - run: npm run dist
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: installers
           path: |
@@ -27,6 +27,6 @@ jobs:
         if: ${{ !cancelled() }}
         shell: pwsh
         run: node tests/e2e/windows.mjs --setup (Get-ChildItem release/*-Setup-*.exe).FullName
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: ${{ !cancelled() }}
         with: { name: screenshots, path: test-results, if-no-files-found: ignore }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Background as Bg, DynamicScene, Settings } from '../shared/settings'
 
-const SKIES: Record<Exclude<DynamicScene, 'daylight'>, string> = {
+export const SKIES: Record<Exclude<DynamicScene, 'daylight'>, string> = {
   stars: 'radial-gradient(120% 90% at 70% 0%, #1b2f6b 0%, #0a1536 45%, #040818 100%)',
   aurora: 'linear-gradient(#030a1c 0%, #06182f 55%, #0b2a3a 100%)',
   rain: 'linear-gradient(#101a29 0%, #1d2d40 60%, #2b3f50 100%)',

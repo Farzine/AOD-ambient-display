@@ -2,7 +2,7 @@ import { createRequire } from 'node:module'
 
 /* Small Windows API surface. Everything returns a harmless value on other systems or if a call is unavailable. */
 const isWin = process.platform === 'win32'
-interface Native { busy(): boolean; displayRequested(): boolean; applySaver(active: boolean, seconds: number, secure: boolean): void; read(key: string, name: string): string | null; write(key: string, name: string, value: string): void; remove(key: string, name: string): void }
+interface Native { busy(): boolean; displayRequested(): boolean; applySaver(active: boolean, seconds: number, secure: boolean): void; saverRunning(): boolean; startSaver(): void; read(key: string, name: string): string | null; write(key: string, name: string, value: string): void; remove(key: string, name: string): void }
 let native: Native | null | undefined
 
 function load(): Native | null {
@@ -15,6 +15,8 @@ function load(): Native | null {
     const queryState = shell32.func('int32_t __stdcall SHQueryUserNotificationState(_Out_ int32_t *state)')
     const powerInfo = powrprof.func('int32_t __stdcall CallNtPowerInformation(int32_t level, void *in, uint32_t inLen, _Out_ uint32_t *out, uint32_t outLen)')
     const spi = user32.func('int32_t __stdcall SystemParametersInfoW(uint32_t action, uint32_t param, void *pv, uint32_t flags)')
+    const desktop = user32.func('intptr_t __stdcall GetDesktopWindow()')
+    const post = user32.func('int32_t __stdcall PostMessageW(intptr_t window, uint32_t message, uintptr_t w, intptr_t l)')
     // The registry is used directly, not through reg.exe, so that folder names in Bangla survive the console code page.
     const getValue = advapi32.func('int32_t __stdcall RegGetValueW(intptr_t root, str16 key, str16 name, uint32_t flags, void *type, _Out_ uint8_t *data, _Inout_ uint32_t *size)')
     const setValue = advapi32.func('int32_t __stdcall RegSetKeyValueW(intptr_t root, str16 key, str16 name, uint32_t type, str16 data, uint32_t size)')
@@ -29,6 +31,8 @@ function load(): Native | null {
         const save = 3 // update the profile and tell other programs
         spi(15, seconds, null, save); spi(119, secure ? 1 : 0, null, save); spi(17, active ? 1 : 0, null, save)
       },
+      saverRunning() { const b = Buffer.alloc(4); return spi(114, 0, b, 0) !== 0 && b.readInt32LE(0) !== 0 },
+      startSaver() { if (!post(desktop(), 0x112, 0xf140, 0)) throw new Error('Windows did not start the screensaver.') }, // WM_SYSCOMMAND, SC_SCREENSAVE
       read(key, name) {
         const data = Buffer.alloc(4096), size = [data.length]
         return getValue(HKCU, key, name, TEXT, null, data, size) === 0 ? data.toString('utf16le', 0, size[0]).replace(/\0+$/, '') : null
@@ -45,6 +49,9 @@ function load(): Native | null {
 export const nativeReady = () => load() !== null
 export const userIsBusy = () => { try { const n = load(); return !!n && (n.busy() || n.displayRequested()) } catch { return false } }
 export const applySaver = (active: boolean, seconds: number, secure: boolean) => { try { load()?.applySaver(active, seconds, secure) } catch { /* the registry values still apply at next sign-in */ } }
+
+export const saverRunning = () => { try { return load()?.saverRunning() ?? false } catch { return false } }
+export const startSaver = () => load()?.startSaver()
 
 /* Text values under HKEY_CURRENT_USER. */
 export const regRead = (key: string, name: string) => load()?.read(key, name) ?? null

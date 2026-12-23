@@ -49,7 +49,7 @@ export interface Settings {
   general: { applyInstantly: boolean; animations: boolean; closeToTray: boolean; updateFeed: string; autoUpdate: boolean; firstRun: boolean }
   clock: Clock
   date: { english: boolean; weekday: boolean; bangla: boolean; hijri: boolean; format: 'short' | 'long' | 'dmy' }
-  calendar: { weekStart: 0 | 1 | 6; weekend: number[]; weekendColor: string; weekendColor2: string; hijriOffset: number; hijriMonth: 'english' | 'arabic' | 'bangla'; hijriNumerals: Numerals; markOccasions: boolean; colorHeader: boolean; textScale: number }
+  calendar: { weekStart: 0 | 1 | 6; weekend: number[]; weekendColor: string; weekendColor2: string; hijriOffset: number; hijriMonth: 'english' | 'arabic' | 'bangla'; hijriNumerals: Numerals; markOccasions: boolean; colorHeader: boolean; textScale: number; /** Empty: the font of the panels. */ fonts: { gregorian: string; bangla: string; hijri: string } }
   holidays: { show: HolidayKind[]; upcoming: number; language: 'english' | 'bangla' | 'both'; source: 'none' | 'google' | 'custom'; url: string; autoUpdate: boolean; personal: PersonalDay[] }
   weather: { provider: 'open-meteo' | 'openweathermap'; place: { name: string; region: string; lat: number; lon: number }; temperature: 'C' | 'F'; wind: 'kmh' | 'ms' | 'mph'; pressure: 'hpa' | 'inhg'; refreshMinutes: number; layout: 'full' | 'compact' | 'wide'; days: number; details: boolean; feelsLike: boolean }
   background: Background
@@ -89,6 +89,26 @@ export const THEMES: { id: string; name: string; look: Look }[] = [
     panels: { ...NAVY, color: '#120b34', opacity: 0.6, blur: 18, borderColor: '#b9b4ff', borderWidth: 1, borderOpacity: 0.4, glow: 0.25, radius: 24, mutedColor: '#d5d2f2', accent: '#0ea5c6', accentBangla: '#12a37a', accentHijri: '#b13bd1', holidayColor: '#ffcf5c' } } },
   { id: 'bangladesh-night', name: 'Bangladesh Night', look: { background: { ...NIGHT_BG, wallpaper: 'bangladesh-night' }, effects: FX, clock: { font: 'Hind Siliguri', weight: 700, color: '#ffffff', color2: '#ffd3d3', style: 'gradient' },
     panels: { ...NAVY, color: '#011a12', opacity: 0.74, borderColor: '#7fe0b4', borderOpacity: 0.5, glow: 0.3, mutedColor: '#cbe8da', accent: '#d92b3c', accentBangla: '#0b8a5b', accentHijri: '#0f766e', holidayColor: '#ffcf5c' } } },
+  { id: 'aurora', name: 'Aurora', look: { background: { ...NIGHT_BG, type: 'dynamic', dynamic: 'aurora' }, effects: FX, clock: { font: 'Outfit', weight: 600, color: '#ffffff', color2: '#9ff5d4', style: 'gradient' },
+    panels: { ...NAVY, color: '#031a24', opacity: 0.64, blur: 14, borderColor: '#7df0cf', borderWidth: 1, borderOpacity: 0.4, glow: 0.3, radius: 20, mutedColor: '#c4e4e2', accent: '#0e8f80', accentBangla: '#2f9152', accentHijri: '#6d5ae0', holidayColor: '#ffd27a' } } },
+  { id: 'deep-space', name: 'Deep Space', look: { background: { ...NIGHT_BG, wallpaper: 'milky-way' }, effects: FX, clock: { font: 'Montserrat', weight: 300, color: '#f4f7ff', color2: '#f4f7ff', style: 'solid' },
+    panels: { ...NAVY, color: '#070b1f', opacity: 0.76, blur: 14, borderColor: '#9fb4e8', borderWidth: 1, borderOpacity: 0.35, glow: 0.1, radius: 16, mutedColor: '#c3cde8', accent: '#3b6fd8', accentBangla: '#25806d', accentHijri: '#8a4fd0', holidayColor: '#ffcf70' } } },
+  { id: 'rainy-evening', name: 'Rainy Evening', look: { background: { ...NIGHT_BG, type: 'dynamic', dynamic: 'rain' }, effects: FX, clock: { font: 'Figtree', weight: 400, color: '#f2f8fd', color2: '#a9cbe4', style: 'gradient' },
+    panels: { ...NAVY, color: '#0f1a26', opacity: 0.66, blur: 10, borderColor: '#9cc3e0', borderWidth: 1, borderOpacity: 0.3, glow: 0, radius: 16, mutedColor: '#c0d0dd', accent: '#377497', accentBangla: '#3f7f70', accentHijri: '#6669ad', holidayColor: '#f4c76a' } } },
+  { id: 'firefly-forest', name: 'Firefly Forest', look: { background: { ...NIGHT_BG, type: 'dynamic', dynamic: 'fireflies' }, effects: FX, clock: { font: 'Playfair Display', weight: 600, color: '#fdfbe8', color2: '#d8f08a', style: 'gradient' },
+    panels: { ...NAVY, color: '#06180f', opacity: 0.7, blur: 6, borderColor: '#cdeb8b', borderWidth: 1, borderOpacity: 0.35, glow: 0.15, radius: 22, mutedColor: '#d0dfc4', accent: '#5a821e', accentBangla: '#2a8250', accentHijri: '#28777a', holidayColor: '#ffd75e' } } },
+  { id: 'living-sky', name: 'Living Sky', look: { background: { ...NIGHT_BG, type: 'dynamic', dynamic: 'daylight' }, effects: FX, clock: { font: 'Outfit', weight: 500, color: '#ffffff', color2: '#ffffff', style: 'solid' },
+    panels: { ...NAVY, color: '#0b1830', opacity: 0.74, blur: 16, borderColor: '#ffffff', borderWidth: 1, borderOpacity: 0.35, glow: 0, radius: 24, shadow: 0.3, mutedColor: '#d5e0f2', accent: '#2f74d0', accentBangla: '#24855a', accentHijri: '#7a58d6', holidayColor: '#ffd166' } } },
+  { id: 'golden-sunset', name: 'Golden Sunset', look: { background: { ...NIGHT_BG, type: 'gradient', gradient: { from: '#2b1055', via: '#a8385b', to: '#ee8648', angle: 160 } }, effects: FX, clock: { font: 'Montserrat', weight: 700, color: '#ffffff', color2: '#ffd9a8', style: 'gradient' },
+    panels: { ...NAVY, color: '#2a0f2e', opacity: 0.7, blur: 0, borderColor: '#ffd0b0', borderWidth: 1, borderOpacity: 0.4, glow: 0.1, radius: 24, mutedColor: '#f0d9dc', accent: '#cf4a33', accentBangla: '#2b8464', accentHijri: '#9a4fd0', holidayColor: '#ffd166' } } },
+  { id: 'ocean', name: 'Ocean', look: { background: { ...NIGHT_BG, type: 'gradient', gradient: { from: '#021b34', via: '#045a7d', to: '#0f9c9c', angle: 170 } }, effects: FX, clock: { font: 'Figtree', weight: 600, color: '#ffffff', color2: '#a8ecf5', style: 'gradient' },
+    panels: { ...NAVY, color: '#02182b', opacity: 0.7, blur: 0, borderColor: '#8fe3f0', borderWidth: 1, borderOpacity: 0.35, glow: 0.15, radius: 20, mutedColor: '#c3dfe8', accent: '#0b78b5', accentBangla: '#13846a', accentHijri: '#4f63d2', holidayColor: '#ffd27a' } } },
+  { id: 'neon-city', name: 'Neon City', look: { background: { ...NIGHT_BG, type: 'gradient', gradient: { from: '#05010f', via: '#1c0640', to: '#02202e', angle: 145 } }, effects: FX, clock: { font: 'Orbitron', weight: 700, color: '#e9fbff', color2: '#00b8e6', style: 'glow' },
+    panels: { ...NAVY, color: '#0a0518', opacity: 0.8, blur: 0, borderColor: '#19e3ff', borderOpacity: 0.6, glow: 0.8, radius: 8, shadow: 0, mutedColor: '#c2c8ea', accent: '#0880a0', accentBangla: '#0b855c', accentHijri: '#b423c6', holidayColor: '#ffe14d' } } },
+  { id: 'royal-gold', name: 'Royal Gold', look: { background: { ...NIGHT_BG, wallpaper: 'black-silk' }, effects: FX, clock: { font: 'Playfair Display', weight: 600, color: '#fff3d0', color2: '#d4a640', style: 'gradient' },
+    panels: { ...NAVY, color: '#14100a', opacity: 0.74, blur: 0, borderColor: '#d9b45b', borderWidth: 1, borderOpacity: 0.55, glow: 0.1, radius: 10, textColor: '#fbf4e2', mutedColor: '#d8c9a5', accent: '#8f6c1e', accentBangla: '#55702a', accentHijri: '#8a4b2a', holidayColor: '#ffd166' } } },
+  { id: 'rose-quartz', name: 'Rose Quartz', look: { background: { ...NIGHT_BG, type: 'gradient', gradient: { from: '#3a1230', via: '#8e3b6b', to: '#dd93aa', angle: 150 } }, effects: FX, clock: { font: 'Outfit', weight: 300, color: '#fff5f8', color2: '#fff5f8', style: 'solid' },
+    panels: { ...NAVY, color: '#2b0f26', opacity: 0.68, blur: 0, borderColor: '#ffd3e0', borderWidth: 1, borderOpacity: 0.4, glow: 0, radius: 28, shadow: 0.3, mutedColor: '#f0d6e0', accent: '#b83a74', accentBangla: '#357f66', accentHijri: '#7d5bd0', holidayColor: '#ffd58a' } } },
 ]
 
 const LEARN = { color: '#ffffff', color2: '#cfe2ff' }
@@ -96,7 +116,7 @@ export const DEFAULTS: Settings = {
   general: { applyInstantly: true, animations: true, closeToTray: true, updateFeed: '', autoUpdate: true, firstRun: true },
   clock: { format: '12', seconds: false, ampm: true, leadingZero: false, blink: false, numerals: 'latin', scale: 1, transition: 'fade', ...CLOCK },
   date: { english: true, weekday: true, bangla: true, hijri: true, format: 'short' },
-  calendar: { weekStart: 0, weekend: [5, 6], weekendColor: '#ff5468', weekendColor2: '#35c6ff', hijriOffset: 0, hijriMonth: 'english', hijriNumerals: 'arabic', markOccasions: true, colorHeader: true, textScale: 1 },
+  calendar: { weekStart: 0, weekend: [5, 6], weekendColor: '#ff5468', weekendColor2: '#35c6ff', hijriOffset: 0, hijriMonth: 'english', hijriNumerals: 'arabic', markOccasions: true, colorHeader: true, textScale: 1, fonts: { gregorian: '', bangla: '', hijri: '' } },
   holidays: { show: ['public', 'executive', 'national', 'international', 'islamic', 'personal'], upcoming: 3, language: 'both', source: 'google', url: '', autoUpdate: true, personal: [] },
   weather: { provider: 'open-meteo', place: { name: 'Dhaka', region: 'Bangladesh', lat: 23.8103, lon: 90.4125 }, temperature: 'C', wind: 'kmh', pressure: 'hpa', refreshMinutes: 30, layout: 'full', days: 4, details: true, feelsLike: false },
   background: NIGHT_BG,
@@ -104,7 +124,7 @@ export const DEFAULTS: Settings = {
   panels: NAVY,
   learning: { category: 'vocabulary', rotate: ['vocabulary', 'phrases', 'idioms', 'motivation'], mode: 'single', order: 'shuffle', seconds: 60, language: 'both', notes: true, textScale: 1, ...LEARN, items: [] },
   layout: { boxes: LAYOUTS[0].boxes, portraitAuto: true },
-  windows: { engine: 'app', idleMinutes: 5, exitOn: 'any', respectBusy: true, onBattery: true, keepAwake: true, autostart: false, startHidden: true, onLock: false, onUnlock: false, onWake: 'restore', shortcut: 'Control+Alt+D', screensaverSecure: true, monitor: 'primary', allMonitors: 'one' },
+  windows: { engine: 'app', idleMinutes: 5, exitOn: 'any', respectBusy: true, onBattery: true, keepAwake: true, autostart: false, startHidden: true, onLock: true, onUnlock: false, onWake: 'restore', shortcut: 'Control+Alt+D', screensaverSecure: true, monitor: 'primary', allMonitors: 'one' },
   themes: { active: 'midnight-blue', saved: [] },
 }
 
@@ -195,4 +215,4 @@ export const WALLPAPERS = [
   { id: 'night-lake', label: 'Moonlit lake' }, { id: 'river-sunset', label: 'River sunset' }, { id: 'tea-garden', label: 'Tea garden hills' }, { id: 'bangladesh-night', label: 'Bangladesh night' },
   { id: 'milky-way', label: 'Milky Way' }, { id: 'modern-gradient', label: 'Modern gradient' }, { id: 'black-silk', label: 'Black silk' },
 ]
-export const FONTS = ['Hind Siliguri', 'Figtree', 'Inter', 'Outfit', 'Montserrat', 'Rajdhani', 'Orbitron', 'Playfair Display', 'Noto Sans Bengali', 'Noto Serif Bengali']
+export const FONTS = ['Hind Siliguri', 'Figtree', 'Inter', 'Outfit', 'Montserrat', 'Rajdhani', 'Orbitron', 'Playfair Display', 'Noto Sans Bengali', 'Noto Serif Bengali', 'Noto Naskh Arabic']

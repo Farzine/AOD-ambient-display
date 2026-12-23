@@ -36,7 +36,11 @@ Choose one under **Windows integration, When the PC is idle**:
 - **This app, from the tray** (the default). The display opens after the idle time, 5 minutes at first. It can wait while a video, game or presentation is on. The app must be running, so also turn on **Start with Windows**.
 - **The Windows screensaver**. Windows starts the display itself, even if the app is not running, and can ask for your password afterwards. When you turn this off, your old screensaver comes back.
 
-The app cannot unlock Windows and never sees your password. Windows does not let any app draw over its lock screen or while the PC sleeps. The display can open right after you unlock or wake the PC, and it can wait behind the lock screen. If a password-protected screensaver locks your PC, the app does not keep the screen awake, so the lock still happens.
+The app cannot unlock Windows and never sees your password. Windows does not let any app draw over its lock screen or while the PC sleeps. After **Windows + L** the display waits behind the lock screen, so it is there as soon as you unlock.
+
+To see the display while the PC is locked, choose **Lock PC and show display** in the tray menu, or **Lock now** under **Windows integration, Lock and sleep**. This turns on the Windows screensaver with a password, because that is the only thing Windows shows on a locked PC. It needs the installed version. The screen then stays on, also on battery, unless you turn off **Keep the screen on while the display is showing**.
+
+If a password-protected screensaver is set to lock your PC, the tray app does not keep the screen awake, so the lock still happens.
 
 ## Weather
 
@@ -54,6 +58,7 @@ A new key can take a few hours to work. Keys are kept in plain text in `secrets.
 
 - **Bangla**: the calendar used in Bangladesh since the 2019 revision. 1 Boishakh is always 14 April.
 - **Hijri**: month starts announced in Bangladesh where known, otherwise the Umm al-Qura calendar plus one day. The moon decides, so you can shift the date by up to 3 days in **Calendars**. Holidays that depend on the moon move with it.
+- **Fonts**: each calendar can have its own text font under **Calendars, Text font**, from the bundled fonts or the ones on your PC.
 - **Holidays**: the government lists for 2026 and 2027 are built in. Later years are calculated and marked with `*` until an official list is added.
 
 ### Add a new year without updating the app

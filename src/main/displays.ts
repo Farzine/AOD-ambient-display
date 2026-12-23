@@ -17,6 +17,8 @@ export function displayInfo(): DisplayInfo[] {
 /** Owns the full-screen dashboard windows. They exist only while the dashboard is showing, so a hidden app stays light. */
 export class Displays {
   mode: DisplayMode | null = null
+  /** Set while the PC is locked. Nobody sees the display then, so the screen may turn off as usual. */
+  locked = false
   private windows = new Map<number, BrowserWindow>()
   private blocker: number | null = null
   private rebuild: NodeJS.Timeout | null = null
@@ -42,7 +44,7 @@ export class Displays {
   show(mode: DisplayMode) {
     if (this.mode) {
       if (this.mode !== mode && mode === 'manual') { this.close(); this.show(mode); return }
-      this.list().find((w) => !w.getTitle().endsWith('(blank)'))?.focus()
+      this.list().find((w) => !w.getTitle().endsWith('(blank)'))?.show()
       return
     }
     this.mode = mode
@@ -91,8 +93,10 @@ export class Displays {
       w.setBounds({ x: a.x + Math.round((a.width - width) / 2), y: a.y + Math.round((a.height - height) / 2), width, height })
     } else w.setFullScreen(true)
   }
-  private async hold() {
-    if (!this.settings().windows.keepAwake || this.mode === 'screensaver' || (await locksWithSaver())) return
-    if (this.mode && this.blocker === null) this.blocker = powerSaveBlocker.start('prevent-display-sleep')
+  /** A running screensaver may stay on: it has already started, so its lock cannot be stopped any more. */
+  async hold() {
+    if (this.blocker !== null) { powerSaveBlocker.stop(this.blocker); this.blocker = null }
+    if (!this.settings().windows.keepAwake || (this.mode !== 'screensaver' && (await locksWithSaver()))) return
+    if (this.mode && !this.locked && this.blocker === null) this.blocker = powerSaveBlocker.start('prevent-display-sleep')
   }
 }

@@ -6,6 +6,7 @@ import { isValidKey, localKey, parseKey } from '../../shared/dates'
 import { ALL_KINDS, KIND_LABEL, occasionsInYear } from '../../shared/holidays'
 import { FONTS, LAYOUTS, THEMES, WALLPAPERS, WIDGETS, applyLook, lookOf } from '../../shared/settings'
 import { CITIES, Place } from '../../shared/weather'
+import { SKIES, daylight } from '../Background'
 import { ago, dateTexts, fontStack } from '../Dashboard'
 import type { PageProps } from './SettingsApp'
 import { Button, Choice, Color, Field, Section, Slider, Text, Toggle, inputClass, pct, useMessage } from './ui'
@@ -55,16 +56,16 @@ function Confirm({ label, onConfirm }: { label: string; onConfirm: () => void })
   return <Button kind="danger" onClick={() => { if (ask) onConfirm(); set(!ask) }}>{ask ? 'Click again to confirm' : label}</Button>
 }
 
-function FontChoice({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+/** One or more font lists that share the button for the fonts on this PC. `inherit` names the choice of no own font. */
+function FontChoice({ fonts, inherit }: { fonts: { label: string; value: string; onChange: (v: string) => void }[]; inherit?: string }) {
   const [system, setSystem] = useState<string[] | null>(null)
   const [error, setError] = useState('')
   const load = async () => {
     try { const list = await (window as any).queryLocalFonts(); setSystem([...new Set<string>(list.map((f: any) => f.family))].sort()) } catch { setError('Windows did not share its font list.') }
   }
-  const names = [...new Set([value, ...FONTS, ...(system ?? [])])]
   return (
     <>
-      <Choice label={label} value={value} options={names.map((f) => [f, f] as const)} onChange={onChange} />
+      {fonts.map(({ label, value, onChange }) => <Choice key={label} label={label} value={value} options={[...(inherit ? [['', inherit] as const] : []), ...[...new Set([value, ...FONTS, ...(system ?? [])])].filter(Boolean).map((f) => [f, f] as const)]} onChange={onChange} />)}
       {!system && <div className="flex items-center justify-end gap-3"><span className="text-[13px] text-rose-300">{error}</span><Button onClick={() => void load()}>Add the fonts on this PC</Button></div>}
     </>
   )
@@ -86,7 +87,7 @@ export function ClockPage({ s, app, edit }: PageProps) {
       </Section>
       <Section title="Look">
         <Choice label="Style" value={c.style} options={[['gradient', 'Gradient'], ['solid', 'Solid color'], ['outline', 'Outline'], ['glow', 'Glow']]} onChange={(style) => edit({ clock: { style } })} />
-        <FontChoice label="Font" value={c.font} onChange={(font) => edit({ clock: { font } })} />
+        <FontChoice fonts={[{ label: 'Font', value: c.font, onChange: (font) => edit({ clock: { font } }) }]} />
         <Slider label="Weight" min={100} max={900} step={100} value={c.weight} onChange={(weight) => edit({ clock: { weight } })} />
         <Slider label="Size" hint="At 100% the clock fills its panel. Resize the panel in Display and layout." min={0.4} max={1.6} step={0.05} value={c.scale} format={pct} onChange={(scale) => edit({ clock: { scale } })} />
         <Color label="Color" value={c.color} onChange={(color) => edit({ clock: { color } })} />
@@ -120,6 +121,9 @@ export function CalendarPage({ s, app, edit }: PageProps) {
         </Field>
         <Color label="First weekend day" value={c.weekendColor} onChange={(weekendColor) => edit({ calendar: { weekendColor } })} />
         <Color label="Other weekend days" value={c.weekendColor2} onChange={(weekendColor2) => edit({ calendar: { weekendColor2 } })} />
+      </Section>
+      <Section title="Text font" hint="Letters that a font does not have, such as Bangla in an English font, are shown in Hind Siliguri or Noto Naskh Arabic.">
+        <FontChoice inherit="Same as the other panels" fonts={([['gregorian', 'English calendar font'], ['bangla', 'Bangla calendar font'], ['hijri', 'Islamic calendar font']] as const).map(([k, label]) => ({ label, value: c.fonts[k], onChange: (font) => edit({ calendar: { fonts: { [k]: font } } }) }))} />
       </Section>
       <Section title="Look">
         <Toggle label="Mark holidays and occasions" value={c.markOccasions} onChange={(markOccasions) => edit({ calendar: { markOccasions } })} />
@@ -363,7 +367,7 @@ export function LayoutPage({ s, edit }: PageProps) {
         <Toggle label="Portrait layout on upright screens" value={s.layout.portraitAuto} onChange={(portraitAuto) => edit({ layout: { portraitAuto } })} />
       </Section>
       <Section title="Text">
-        <FontChoice label="Font" value={p.font} onChange={(font) => edit({ panels: { font } })} />
+        <FontChoice fonts={[{ label: 'Font', value: p.font, onChange: (font) => edit({ panels: { font } }) }]} />
         <Slider label="Text size" min={0.7} max={1.4} step={0.05} value={p.textScale} format={pct} onChange={(textScale) => edit({ panels: { textScale } })} />
         <Color label="Text" value={p.textColor} onChange={(textColor) => edit({ panels: { textColor } })} />
         <Color label="Secondary text" value={p.mutedColor} onChange={(mutedColor) => edit({ panels: { mutedColor } })} />
@@ -426,11 +430,12 @@ export function WindowsPage({ s, app, edit }: PageProps) {
           <Choice label="Close the display with" value={w.exitOn} options={[['any', 'Mouse, click or key'], ['click', 'Click or key'], ['key', 'Any key only']]} onChange={(exitOn) => edit({ windows: { exitOn } })} />
         </>}
         {w.engine === 'windows' && <Toggle label="Ask for the password afterwards" hint="Windows shows its sign-in screen when the screensaver closes." value={w.screensaverSecure} onChange={(screensaverSecure) => edit({ windows: { screensaverSecure } })} />}
-        <Toggle label="Keep the screen on while the display is showing" hint="Without this, Windows turns the screen off after its usual time. The app leaves this alone if a password-protected screensaver locks your PC." value={w.keepAwake} onChange={(keepAwake) => edit({ windows: { keepAwake } })} />
+        <Toggle label="Keep the screen on while the display is showing" hint="Without this, Windows turns the screen off after its usual time. It also applies while this display is the Windows screensaver. It never holds back another password-protected screensaver." value={w.keepAwake} onChange={(keepAwake) => edit({ windows: { keepAwake } })} />
       </Section>
-      <Section title="Lock and sleep" hint="Windows does not let any app draw over its lock screen, or while the PC sleeps. The display can be ready the moment you are back.">
+      <Section title="Lock and sleep" hint="Windows does not let any app draw over its lock screen, or while the PC sleeps. It does show a screensaver on a locked PC, so the button below uses that.">
+        {!portable && <Field label="Lock the PC and show the display" hint="Also in the tray menu. It turns on the Windows screensaver above, with a password. In the first few seconds Windows still lets you back in without one."><Button disabled={msg.busy} onClick={() => void msg.run(api.lockNow)}>Lock now</Button></Field>}
         <Toggle label="Show after unlocking" value={w.onUnlock} onChange={(onUnlock) => edit({ windows: { onUnlock } })} />
-        <Toggle label="Open when the PC is locked" hint="It waits behind the lock screen, so it is there as soon as you unlock." value={w.onLock} onChange={(onLock) => edit({ windows: { onLock } })} />
+        <Toggle label="Open when the PC is locked" hint="After Windows + L it waits behind the lock screen, so it is there as soon as you unlock." value={w.onLock} onChange={(onLock) => edit({ windows: { onLock } })} />
         <Choice label="After sleep" value={w.onWake} options={[['restore', 'Show it again if it was open'], ['always', 'Always show it'], ['off', 'Do nothing']]} onChange={(onWake) => edit({ windows: { onWake } })} />
       </Section>
       <Section title="Starting">
@@ -450,7 +455,7 @@ export function ThemesPage({ s, edit }: PageProps) {
   const [name, setName] = useState('')
   const card = (id: string, label: string, look: (typeof THEMES)[number]['look']) => {
     const b = look.background
-    const bg = b.type === 'wallpaper' ? `url(app://wallpaper/thumbs/${b.wallpaper}.jpg) center/cover` : b.type === 'image' && b.image ? `url("app://image/${encodeURIComponent(b.image)}") center/cover` : b.type === 'gradient' ? `linear-gradient(${b.gradient.angle}deg, ${b.gradient.from}, ${b.gradient.via}, ${b.gradient.to})` : b.solid
+    const bg = b.type === 'wallpaper' ? `url(app://wallpaper/thumbs/${b.wallpaper}.jpg) center/cover` : b.type === 'image' && b.image ? `url("app://image/${encodeURIComponent(b.image)}") center/cover` : b.type === 'gradient' ? `linear-gradient(${b.gradient.angle}deg, ${b.gradient.from}, ${b.gradient.via}, ${b.gradient.to})` : b.type === 'dynamic' ? (b.dynamic === 'daylight' ? daylight(new Date()) : SKIES[b.dynamic]) : b.solid
     return (
       <button key={id} type="button" aria-pressed={s.themes.active === id} className={`${tile(s.themes.active === id)} w-full`} onClick={() => edit(applyLook(s, id, look), true)}>
         <div className="relative aspect-video" style={{ background: bg }}>

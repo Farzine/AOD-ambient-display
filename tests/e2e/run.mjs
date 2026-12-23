@@ -3,7 +3,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { crashes, launch, sampleWeather, sleep, waitFor } from './helper.mjs'
+import { closeAll, crashes, launch, sampleWeather, sleep, waitFor } from './helper.mjs'
 
 const opt = (n) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? undefined : process.argv[i + 1] }
 const exe = opt('exe'), only = opt('only')
@@ -66,17 +66,23 @@ check('renders Bangla and Arabic with the bundled fonts', async () => {
   yes(r.loaded.some((f) => f.includes('Hind Siliguri')) && r.loaded.some((f) => f.includes('Noto Naskh Arabic')), 'the bundled fonts were not used')
   await app.close()
 })
+check('reaches the Windows API', async () => {
+  if (process.platform !== 'win32') return
+  const { app } = await start({ args: ['--hidden'] })
+  await waitFor(() => app.evaluate(() => !!globalThis.ambientTest), 'start')
+  yes(await app.evaluate(() => globalThis.ambientTest.nativeReady()), 'koffi did not load, so the screensaver, lock and busy checks do nothing')
+  await app.close()
+})
 check('works offline with saved, old and missing weather', async () => {
   const offline = { ...quiet, holidays: { source: 'none' } }
-  const block = (app) => app.evaluate(({ session }) => session.defaultSession.enableNetworkEmulation({ offline: true }))
-  let { app } = await start({ settings: offline, weather: sampleWeather(5 * 3600_000) })
-  await block(app)
-  await app.evaluate(() => globalThis.ambientTest.weather.refresh(true))
+  // Offline from the first request on: nothing listens on this port. Going offline later would race with the refresh at the start.
+  let { app } = await start({ args: ['--proxy-server=127.0.0.1:9'], settings: offline, weather: sampleWeather(5 * 3600_000) })
+  await waitFor(() => app.evaluate(() => globalThis.ambientTest?.weather.state.error), 'the refresh did not fail')
   let p = await dashboard(app)
   yes(/19°C/.test(await p.locator('.wx').innerText()), 'the saved weather is not shown')
   await p.waitForSelector('.wx-old')
   await app.close()
-  ;({ app } = await start({ settings: { ...offline, weather: { provider: 'openweathermap' } }, weather: null }))
+  ;({ app } = await start({ args: ['--proxy-server=127.0.0.1:9'], settings: { ...offline, weather: { provider: 'openweathermap' } }, weather: null }))
   p = await dashboard(app)
   await waitFor(async () => /needs an API key/.test(await p.locator('.wx-empty').innerText()), 'the missing key message')
   await app.close()
@@ -88,13 +94,13 @@ check('keeps settings after a restart and repairs a damaged file', async () => {
   await waitFor(async () => (await p.locator('.clock').getAttribute('aria-label'))?.split(':').length === 3, 'the clock did not change')
   await app.evaluate(({ app }) => app.quit()).catch(() => undefined)
   await sleep(1500)
-  ;({ app } = await start({ dir, settings: undefined, weather: undefined }))
+  ;({ app } = await start({ dir, settings: undefined, weather: null }))
   p = await dashboard(app)
   const s = await p.evaluate(async () => (await window.ambient.state()).settings)
   eq([s.clock.format, s.clock.seconds, s.calendar.hijriOffset, s.learning.items[0].bn], ['24', true, 1, 'হ্যালো'], 'restored settings')
   await app.close()
   fs.writeFileSync(path.join(dir, 'settings.json'), '{"clock": {"for')
-  ;({ app } = await start({ dir, settings: undefined, weather: undefined }))
+  ;({ app } = await start({ dir, settings: undefined, weather: null }))
   p = await dashboard(app)
   yes(fs.existsSync(path.join(dir, 'settings.json.damaged')), 'the damaged file was not kept')
   await app.close()
@@ -104,8 +110,7 @@ check('fits every panel at common screen sizes', async () => {
   const p = await dashboard(app)
   for (const [w, h] of [[1366, 768], [1920, 1080], [2560, 1440], [3840, 2160], [3440, 1440], [1280, 800], [1280, 1024], [1080, 1920]]) {
     await p.setViewportSize({ width: w, height: h })
-    await sleep(500)
-    const bad = await p.evaluate(() => {
+    const measure = () => p.evaluate(() => {
       const out = []
       const screen = document.querySelector('.dashboard').getBoundingClientRect()
       for (const s of document.querySelectorAll('.widget')) {
@@ -118,12 +123,14 @@ check('fits every panel at common screen sizes', async () => {
       }
       return [...new Set(out)]
     })
+    let bad // a slow computer needs longer to settle
+    for (let i = 0; i < 10; i++) { await sleep(500); bad = await measure(); if (!bad.length) break }
     eq(bad, [], `${w}x${h}`)
   }
   await app.close()
 })
 check('opens after idle time and closes on mouse movement', async () => {
-  const { app } = await start({ args: ['--hidden'], settings: { ...quiet, windows: { idleMinutes: 1 } } })
+  const { app } = await start({ args: ['--hidden'], settings: { ...quiet, windows: { idleMinutes: 1, respectBusy: false } } })
   await waitFor(() => app.evaluate(() => !!globalThis.ambientTest), 'start')
   const set = (n) => app.evaluate((_e, n) => { const w = globalThis.ambientTest.watcher; w.idleSeconds = () => n; w.tick() }, n)
   await set(30); eq(await mode(app), null, 'before the idle time')
@@ -134,14 +141,16 @@ check('opens after idle time and closes on mouse movement', async () => {
   const p = await waitFor(() => app.windows()[0], 'window'); await p.waitForSelector('.dashboard')
   await app.evaluate(() => { globalThis.ambientTest.watcher.idleSeconds = () => 0 })
   await sleep(1200)
-  await p.mouse.move(100, 100); await p.mouse.move(104, 100); await sleep(150)
+  // The app measures from the real pointer, so the small movement has to start there.
+  const at = await app.evaluate(({ screen }) => screen.getCursorScreenPoint())
+  await p.mouse.move(at.x, at.y); await p.mouse.move(at.x + 4, at.y); await sleep(150)
   eq(await mode(app), 'idle', 'a tiny movement should not close it')
-  await p.mouse.move(300, 240).catch(() => undefined) // the window closes under the mouse
+  for (const [x, y] of [[300, 240], [600, 480]]) await p.mouse.move(x, y).catch(() => undefined) // the window closes under the mouse
   await waitFor(async () => (await mode(app)) === null, 'it did not close on mouse movement')
   await app.close()
 })
 check('handles lock, unlock, sleep and wake', async () => {
-  const { app } = await start({ args: ['--hidden'], settings: quiet })
+  const { app } = await start({ args: ['--hidden'], settings: { ...quiet, windows: { onLock: false } } })
   await waitFor(() => app.evaluate(() => !!globalThis.ambientTest), 'start')
   const fire = (...names) => app.evaluate(({ powerMonitor }, names) => { for (const n of names) powerMonitor.emit(n) }, names)
   const close = () => app.evaluate(() => globalThis.ambientTest.displays.close())
@@ -157,8 +166,12 @@ check('handles lock, unlock, sleep and wake', async () => {
   await windows({ onUnlock: true }); await fire('lock-screen', 'unlock-screen'); eq(await mode(app), 'welcome', 'unlock with the option on')
   await close()
   await windows({ onUnlock: false, onLock: true }); await fire('lock-screen'); eq(await mode(app), 'welcome', 'open behind the lock screen')
-  await fire('unlock-screen'); eq(await mode(app), 'welcome', 'still open after unlock')
   const p = await waitFor(() => app.windows()[0], 'window'); await p.waitForSelector('.dashboard'); await sleep(1200)
+  const awake = () => app.evaluate(() => globalThis.ambientTest.displays.blocker !== null)
+  eq(await awake(), false, 'must not keep the screen on while locked')
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].hide())
+  await fire('unlock-screen'); eq(await mode(app), 'welcome', 'still open after unlock')
+  await waitFor(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible()), 'a window that Windows hid during the lock must come back')
   await p.mouse.move(50, 50); await p.mouse.move(500, 400); await sleep(200)
   eq(await mode(app), 'welcome', 'mouse movement after unlock keeps it open')
   await p.keyboard.press('a').catch(() => undefined)
@@ -200,6 +213,10 @@ check('settings: instant saving, preview and apply, layout, content and themes',
   await waitFor(async () => (await saved()).background.wallpaper === 'bangladesh-night', 'the theme')
   await p.getByLabel('Theme name').fill('Mine'); await p.getByRole('button', { name: 'Save current look' }).click()
   await waitFor(async () => (await saved()).themes.saved[0]?.name === 'Mine', 'the custom theme')
+  await go('Calendars')
+  await p.getByLabel('Bangla calendar font').selectOption('Noto Serif Bengali')
+  await waitFor(async () => (await saved()).calendar.fonts.bangla === 'Noto Serif Bengali', 'the calendar font')
+  eq(await p.evaluate(() => ['bangla', 'gregorian'].map((k) => getComputedStyle(document.querySelector(`.cal-${k} .cal-day`)).fontFamily.includes('Noto Serif Bengali'))), [true, false], 'only the chosen calendar changes')
   await go('Display and layout')
   const b = await p.locator('[data-box="clock"]').boundingBox()
   await p.mouse.move(b.x + 20, b.y + 20); await p.mouse.down(); await p.mouse.move(b.x - 40, b.y + 30, { steps: 5 }); await p.mouse.up()
@@ -243,12 +260,12 @@ check('settings: instant saving, preview and apply, layout, content and themes',
 check('screensaver mode runs beside the tray app and ends on input', async () => {
   const a = await start({ args: ['--hidden'] })
   await waitFor(() => a.app.evaluate(() => !!globalThis.ambientTest), 'start')
-  const s = await start({ dir: a.dir, settings: undefined, weather: undefined, args: ['--screensaver'] })
+  const s = await start({ dir: a.dir, settings: undefined, weather: null, args: ['--screensaver'] })
   const p = await dashboard(s.app)
   let ended = false
   s.app.process().once('exit', () => { ended = true })
   await sleep(1300)
-  await p.mouse.move(10, 10); await p.mouse.move(400, 300).catch(() => undefined)
+  for (const [x, y] of [[10, 10], [400, 300]]) await p.mouse.move(x, y).catch(() => undefined)
   await waitFor(() => ended, 'the screensaver did not end')
   yes(await a.app.evaluate(() => true), 'the tray app must keep running')
   await a.app.close()
@@ -277,7 +294,7 @@ for (const [name, fn] of list) {
     await Promise.race([fn(), new Promise((_, no) => { timer = setTimeout(() => no(new Error('Took longer than 60 seconds')), 60_000) })])
     eq(crashes.splice(0), [], 'errors in the main process')
     console.log(`ok   ${name} (${((Date.now() - t) / 1000).toFixed(1)} s)`)
-  } catch (e) { failed++; console.log(`FAIL ${name}\n     ${e.message.split('\n').slice(0, 6).join('\n     ')}`) } finally { clearTimeout(timer) }
+  } catch (e) { failed++; console.log(`FAIL ${name}\n     ${e.message.split('\n').slice(0, 6).join('\n     ')}`) } finally { clearTimeout(timer); await closeAll() }
 }
 console.log(`${list.length - failed} of ${list.length} checks passed on ${os.type()} ${os.release()}`)
 process.exit(failed ? 1 : 0)

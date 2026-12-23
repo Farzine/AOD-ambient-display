@@ -1,13 +1,12 @@
 import { powerMonitor } from 'electron'
 import type { Settings } from '../shared/settings'
 import type { Displays } from './displays'
-import { userIsBusy } from './win32'
+import { saverRunning, userIsBusy } from './win32'
 
 const POLL = 5_000
 
 /** Decides when the dashboard opens by itself: after idle time, on lock, after unlock and after sleep. */
 export class Watcher {
-  locked = false
   pausedUntil = 0
   private pending = false
   private wasOpen = false
@@ -19,6 +18,7 @@ export class Watcher {
     powerMonitor.on('resume', () => this.onResume())
     this.timer = setInterval(() => this.tick(), POLL)
   }
+  get locked() { return this.displays.locked }
   stop() { clearInterval(this.timer) }
   tick() {
     const w = this.settings().windows
@@ -29,14 +29,19 @@ export class Watcher {
     this.displays.show('idle')
   }
   private onLock() {
-    this.locked = true
-    if (this.displays.visible) this.wasOpen = true
-    else if (this.settings().windows.onLock) this.displays.show('welcome') // sits under the lock screen, never over it
+    this.displays.locked = true
+    if (this.displays.visible) { this.wasOpen = true; void this.displays.hold() }
+    // Not after a screensaver that locks the PC: that has already shown the display.
+    else if (this.settings().windows.onLock && !saverRunning()) this.displays.show('welcome') // sits under the lock screen, never over it
   }
   private onUnlock() {
-    this.locked = false
+    this.displays.locked = false
     const w = this.settings().windows
     if (w.onUnlock || this.pending) this.reopen()
+    // Windows may keep a window hidden or without the keyboard if it was opened during the lock.
+    const { mode } = this.displays
+    if (mode && mode !== 'manual') this.displays.show(mode)
+    void this.displays.hold()
     this.pending = false
     this.wasOpen = false
     this.refresh()

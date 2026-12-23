@@ -2,7 +2,7 @@ appId: com.farzine.ambientdisplay
 productName: Ambient Display
 copyright: Copyright © 2026 Farzine
 directories: { output: release, buildResources: build }
-files: [dist/**, assets/**, build/icon.png, package.json, '!node_modules/koffi/{doc,src,vendor}/**', '!node_modules/@koromix/koffi-{linux,darwin,freebsd,openbsd,android}*/**', '!**/*.{map,lib}']
+files: [dist/**, assets/**, build/icon.png, package.json, '!node_modules/koffi/{doc,vendor}/**', '!node_modules/@koromix/koffi-{linux,darwin,freebsd,openbsd,android}*/**', '!**/*.{map,lib}']
 asar: true
 electronLanguages: [en-US]
 npmRebuild: false
