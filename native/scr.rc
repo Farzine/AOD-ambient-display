@@ -1,0 +1,12 @@
+1 ICON "../build/icon.ico"
+1 24 "scr.manifest"
+#include <windows.h>
+STRINGTABLE { 1 "Ambient Display" }
+1 VERSIONINFO
+FILEVERSION 1,0,0,0
+PRODUCTVERSION 1,0,0,0
+{ BLOCK "StringFileInfo" { BLOCK "040904B0" {
+  VALUE "FileDescription", "Ambient Display screensaver"
+  VALUE "ProductName", "Ambient Display"
+  VALUE "FileVersion", "1.0.0" } }
+  BLOCK "VarFileInfo" { VALUE "Translation", 0x409, 1200 } }

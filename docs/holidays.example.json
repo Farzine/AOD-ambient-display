@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "version": "2028-example",
+  "hijriMonthStarts": { "1449-08": "2027-12-30" },
+  "years": {
+    "2028": {
+      "source": "Example only. Replace these dates with the official list for 2028.",
+      "days": [
+        { "date": "2028-02-21", "en": "Shaheed Day & International Mother Language Day", "bn": "শহিদ দিবস ও আন্তর্জাতিক মাতৃভাষা দিবস", "kind": "public" },
+        { "date": "2028-02-26", "until": "2028-02-28", "en": "Eid-ul-Fitr", "bn": "পবিত্র ঈদুল ফিতর", "kind": "public", "moon": true },
+        { "date": "2028-10-02", "en": "Example optional holiday", "bn": "ঐচ্ছিক ছুটির উদাহরণ", "kind": "optional", "group": "Hindu" }
+      ]
+    }
+  }
+}

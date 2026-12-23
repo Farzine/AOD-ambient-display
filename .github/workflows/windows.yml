@@ -1,0 +1,32 @@
+name: Windows
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installers
+          path: |
+            release/*.exe
+            release/latest.yml
+      - name: Every app check on the packaged program
+        run: node tests/e2e/run.mjs --exe "release/win-unpacked/Ambient Display.exe"
+      - name: Installer, idle time, start-up, screensaver and live services
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: node tests/e2e/windows.mjs --setup (Get-ChildItem release/*-Setup-*.exe).FullName
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: screenshots, path: test-results, if-no-files-found: ignore }

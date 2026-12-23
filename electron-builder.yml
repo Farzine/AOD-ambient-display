@@ -1,0 +1,29 @@
+appId: com.farzine.ambientdisplay
+productName: Ambient Display
+copyright: Copyright © 2026 Farzine
+directories: { output: release, buildResources: build }
+files: [dist/**, assets/**, build/icon.png, package.json, '!node_modules/koffi/{doc,src,vendor}/**', '!node_modules/@koromix/koffi-{linux,darwin,freebsd,openbsd,android}*/**', '!**/*.{map,lib}']
+asar: true
+electronLanguages: [en-US]
+npmRebuild: false
+extraFiles:
+  - { from: build/AmbientDisplay.scr, to: AmbientDisplay.scr }
+win:
+  icon: build/icon.ico
+  target:
+    - { target: nsis, arch: [x64] }
+    - { target: portable, arch: [x64] }
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: false
+  allowToChangeInstallationDirectory: true
+  deleteAppDataOnUninstall: false
+  createDesktopShortcut: true
+  include: build/installer.nsh
+  artifactName: AmbientDisplay-Setup-${version}.${ext}
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+portable:
+  artifactName: AmbientDisplay-Portable-${version}.${ext}
+publish: { provider: generic, url: 'https://example.invalid/' }
