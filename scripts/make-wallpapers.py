@@ -113,7 +113,20 @@ def modern():
     for cx,cy,r,c,k in [(.1,.15,.55,'#4f2bd6',.95),(.9,.1,.5,'#0ea5c6',.85),(.55,.55,.5,'#a21caf',.7),(.05,.95,.5,'#f2577a',.75),(.95,.95,.55,'#2447e8',.95),(.45,-.05,.35,'#6d5cff',.7)]:
         a=(np.exp(-((x-cx)**2*1.6+(y-cy)**2)/r**2*2.4)*k)[...,None]; im+=(hexc(c)-im)*a
     im=cv2.resize(im,(W,H),interpolation=cv2.INTER_CUBIC); out(im*.86,'modern-gradient')
+def moon():
+    y0=1500; im=vgrad([(0,'#030a22'),(.3,'#0a2257'),(.55,'#1c4a94'),(.695,'#4f86c4'),(1,'#4f86c4')]); stars(im,21,1500,1150,.9)
+    mx,my,R=3420,370,175; clouds(im,33,.17,.12,'#5f8fd6',.55,(10,3)); clouds(im,14,.42,.12,'#3f72bd',.5,(14,3)); glow(im,mx,my,1050,'#5a92e6',.42); glow(im,mx,my,330,'#cfe2ff',.5); disc(im,mx,my,R,'#f3f6ff')
+    y,x=np.mgrid[0:2*R,0:2*R].astype(np.float32); d=np.hypot(x-R,y-R)/R; sea=np.clip((fbm(2*R,2*R,5,(4,4),5)-.5)*5,0,1)*(d<.97); lim=np.clip((d-.55)/.45,0,1)**2*(d<1)
+    p=im[my-R:my+R,mx-R:mx+R]; p-=(sea*46+lim*34)[...,None]*np.array([.75,.95,1.1],np.float32)
+    layer(im,y0-90-ridge(41,8,.5)*150,'#17396f'); layer(im,y0-26-ridge(47,9,.62)*110,'#0b2148')
+    r=np.random.default_rng(3)
+    for _ in range(46):
+        a=int(r.integers(250,W-250)); b=y0-int(r.integers(10,42)); glow(im,a,b,int(r.integers(9,17)),'#ffc873',.6); cv2.circle(im,(a,b),3,(190,232,255),-1,cv2.LINE_AA)
+    for i,(x,h) in enumerate([(150,540),(300,370),(3700,520)]): palm(im,x,y0+6,h,'#050f26',50+i,.09*(-1)**i)
+    water(im,y0,17,'#081a40',.3,15); h=H-y0; yy=np.arange(h,dtype=np.float32)[:,None]
+    rip=np.clip((cv2.resize(np.random.default_rng(6).random((h//7,W//70),dtype=np.float32),(W,h),interpolation=cv2.INTER_CUBIC)-.56)*4,0,1)*np.exp(-((np.arange(W,dtype=np.float32)[None]-mx)/(70+yy*.42))**2)*(1-yy/h*.55)
+    im[y0:]+=(hexc('#dfeaff')-im[y0:])*rip[...,None]*.6; boat(im,690,1810,250,'#030a1c'); boat(im,2190,1600,120,'#071434'); glow(im,727,1784,42,'#ffbe62',.75); glow(im,2208,1586,20,'#ffbe62',.7); out(im,'moonlit-river')
 if __name__=='__main__':
-    fs=[river,tea,bd,mount,silk,modern]; sel=sys.argv[1:]
+    fs=[moon,river,tea,bd,mount,silk,modern]; sel=sys.argv[1:]
     with ProcessPoolExecutor(3) as e:
         for f in [e.submit(f) for f in fs if not sel or f.__name__ in sel]: f.result()

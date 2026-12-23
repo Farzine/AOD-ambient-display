@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import type { SaverStatus } from '../shared/api'
+import { STORE } from '../shared/store'
 import { applySaver, nativeReady, regDelete, regRead, regWrite } from './win32'
 
 /* Registers the bundled .scr as the Windows screensaver of the current user, and puts the old one back when turned off. */
@@ -13,6 +14,7 @@ const same = (a: string | null) => a !== null && path.win32.normalize(a.replace(
 
 export async function saverStatus(): Promise<SaverStatus> {
   if (process.platform !== 'win32') return { supported: false, reason: 'This option needs Windows.', active: false }
+  if (STORE) return { supported: false, reason: 'The Microsoft Store version opens by itself from the tray. Windows does not let Store apps set the Windows screensaver.', active: false }
   if (process.env.PORTABLE_EXECUTABLE_FILE) return { supported: false, reason: 'The portable version cannot be a Windows screensaver, because it has no fixed folder. Use the installer version for this.', active: false }
   if (!fs.existsSync(scrPath())) return { supported: false, reason: 'AmbientDisplay.scr is missing from the app folder. Install the app again.', active: false }
   return { supported: true, reason: '', active: same(regRead(DESKTOP, 'SCRNSAVE.EXE')) && regRead(DESKTOP, 'ScreenSaveActive') !== '0' }

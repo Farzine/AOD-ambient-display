@@ -2,6 +2,7 @@
 
 html, body, #root { height: 100%; margin: 0; }
 body { color-scheme: dark; background: #000; color: #fff; user-select: none; overflow: hidden; -webkit-font-smoothing: antialiased; }
+body[data-view='settings'] * { scrollbar-width: thin; scrollbar-color: #334155 transparent; }
 .screen { position: fixed; inset: 0; background: #000; }
 .screen.quiet, .screen.quiet * { cursor: none !important; }
 

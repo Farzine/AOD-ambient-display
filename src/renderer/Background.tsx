@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Background as Bg, DynamicScene, Settings } from '../shared/settings'
+import { WALLPAPERS, type Background as Bg, type DynamicScene, type Settings } from '../shared/settings'
 
 export const SKIES: Record<Exclude<DynamicScene, 'daylight'>, string> = {
   stars: 'radial-gradient(120% 90% at 70% 0%, #1b2f6b 0%, #0a1536 45%, #040818 100%)',
@@ -110,7 +110,7 @@ function Picture({ url, fit, fade }: { url: string; fit: string; fade: boolean }
     const img = new Image()
     const done = () => { if (live) setShown((s) => [...s.filter((u) => u !== url).slice(-1), url]) }
     img.onload = () => void img.decode().then(done, done)
-    img.onerror = () => { if (live && !shown.length) setShown(['app://wallpaper/night-lake.jpg']) }
+    img.onerror = () => { if (live && !shown.length) setShown([`app://wallpaper/${WALLPAPERS[0].id}.jpg`]) }
     img.src = url
     return () => { live = false }
   }, [url]) // eslint-disable-line

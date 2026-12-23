@@ -3,6 +3,7 @@ import path from 'node:path'
 import type { DisplayInfo, DisplayMode } from '../shared/api'
 import type { Settings } from '../shared/settings'
 import { locksWithSaver } from './saver'
+import { appWindows } from './win32'
 
 export const PRELOAD = path.join(__dirname, 'preload.cjs')
 const LEVEL = 'screen-saver'
@@ -40,6 +41,14 @@ export class Displays {
     if (want === 'cursor') return screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
     const [label, size] = want.split('|')
     return all.find((d) => idOf(d) === want) ?? (want === 'primary' ? undefined : all.find((d) => idOf(d).startsWith(`${label}|${size}|`))) ?? screen.getPrimaryDisplay()
+  }
+  /** True if another program has a window open on a monitor that the display would cover. */
+  appOpen(): boolean {
+    const open = appWindows()
+    if (!open.length) return false
+    const areas = (this.settings().windows.allMonitors === 'one' ? [this.target()] : screen.getAllDisplays()).map((d) => screen.dipToScreenRect(null, d.bounds))
+    const EDGE = 16 // a window next to a monitor may reach a few pixels into it
+    return open.some((w) => areas.some((a) => Math.min(w.right, a.x + a.width) - Math.max(w.left, a.x) > EDGE && Math.min(w.bottom, a.y + a.height) - Math.max(w.top, a.y) > EDGE))
   }
   show(mode: DisplayMode) {
     if (this.mode) {

@@ -1,0 +1,3 @@
+<desktop:Extension Category="windows.startupTask" Executable="app\Ambient Display.exe" EntryPoint="Windows.FullTrustApplication" xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10" uap10:Parameters="--startup">
+  <desktop:StartupTask TaskId="AmbientDisplayStartup" Enabled="false" DisplayName="Ambient Display" />
+</desktop:Extension>

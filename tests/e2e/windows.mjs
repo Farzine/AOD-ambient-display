@@ -53,7 +53,7 @@ const checks = [
     await app.close()
   }],
   ['opens after one real minute without input and closes on a real mouse movement', async () => {
-    const { app } = await start({ args: ['--hidden'], settings: { windows: { idleMinutes: 1, onBattery: true, respectBusy: false } } })
+    const { app } = await start({ args: ['--hidden'], settings: { windows: { idleMinutes: 1, onBattery: true, respectBusy: false, emptyOnly: false } } })
     await moveMouse()
     const t = Date.now()
     await sleep(40_000); eq(await mode(app), null, 'too early')
@@ -107,7 +107,7 @@ const checks = [
     await app.close()
   }],
   ['opens behind the lock screen after a real lock', async () => {
-    const { app } = await start({ args: ['--hidden'] })
+    const { app } = await start({ args: ['--hidden'], settings: { windows: { emptyOnly: false } } })
     execFileSync('rundll32.exe', ['user32.dll,LockWorkStation'])
     const seen = await waitFor(() => app.evaluate(() => globalThis.ambientTest.watcher.locked), 'lock', 8000).catch(() => false)
     if (!seen) throw new Skip('this computer did not lock its session')

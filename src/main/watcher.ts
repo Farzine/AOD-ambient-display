@@ -11,7 +11,7 @@ export class Watcher {
   private pending = false
   private wasOpen = false
   private timer: NodeJS.Timeout
-  constructor(private settings: () => Settings, private displays: Displays, private refresh: () => void, private idleSeconds = () => powerMonitor.getSystemIdleTime()) {
+  constructor(private settings: () => Settings, private displays: Displays, private refresh: () => void, private idleSeconds = () => powerMonitor.getSystemIdleTime(), private appOpen = () => displays.appOpen()) {
     powerMonitor.on('lock-screen', () => this.onLock())
     powerMonitor.on('unlock-screen', () => this.onUnlock())
     powerMonitor.on('suspend', () => { this.wasOpen ||= displays.visible })
@@ -20,19 +20,22 @@ export class Watcher {
   }
   get locked() { return this.displays.locked }
   stop() { clearInterval(this.timer) }
+  /** The display never opens by itself over an app window that somebody left open. */
+  private get inTheWay() { return this.settings().windows.emptyOnly && this.appOpen() }
   tick() {
     const w = this.settings().windows
     if (w.engine !== 'app' || this.locked || this.displays.visible || Date.now() < this.pausedUntil) return
     if (this.idleSeconds() < w.idleMinutes * 60) return
     if (!w.onBattery && powerMonitor.isOnBatteryPower()) return
     if (w.respectBusy && userIsBusy()) return
+    if (this.inTheWay) return
     this.displays.show('idle')
   }
   private onLock() {
     this.displays.locked = true
     if (this.displays.visible) { this.wasOpen = true; void this.displays.hold() }
     // Not after a screensaver that locks the PC: that has already shown the display.
-    else if (this.settings().windows.onLock && !saverRunning()) this.displays.show('welcome') // sits under the lock screen, never over it
+    else if (this.settings().windows.onLock && !saverRunning() && !this.inTheWay) this.displays.show('welcome') // sits under the lock screen, never over it
   }
   private onUnlock() {
     this.displays.locked = false
@@ -55,7 +58,7 @@ export class Watcher {
     else { this.reopen(); this.wasOpen = false }
   }
   private reopen() {
-    if (this.displays.visible && this.displays.mode !== 'idle') return
+    if ((this.displays.visible && this.displays.mode !== 'idle') || this.inTheWay) return
     this.displays.close()
     this.displays.show('welcome')
   }

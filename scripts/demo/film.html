@@ -1,0 +1,281 @@
+<!doctype html>
+<!-- The demo video as a page. seek(t) draws the picture for one moment, so every frame is exact and the cuts sit on the beat of
+     music.py (96 beats a minute: one beat is 0.625 s, one bar 2.5 s). render.mjs opens it and saves the frames.
+     The pictures in ?shots= come from capture.mjs, which takes them from the real app. -->
+<html lang="en">
+<meta charset="utf-8">
+<title>Ambient Display, demo video</title>
+<style>
+@font-face { font-family: Outfit; src: url(../../node_modules/@fontsource-variable/outfit/files/outfit-latin-wght-normal.woff2); font-weight: 100 900 }
+@font-face { font-family: Figtree; src: url(../../node_modules/@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2); font-weight: 300 900 }
+* { box-sizing: border-box; margin: 0 }
+body { width: 1920px; height: 1080px; overflow: hidden; background: #000; color: #fff; font-family: Figtree }
+.scene, .fill { position: absolute; inset: 0; overflow: hidden }
+.pic { position: absolute; background-size: cover; background-position: center }
+h1 { position: absolute; font: 600 92px/1.08 Outfit; letter-spacing: -.028em }
+h1 .w { display: inline-block; overflow: hidden; padding: .06em 0 .16em; margin-bottom: -.2em; vertical-align: top }
+h1 .w i { display: inline-block; font-style: normal; will-change: transform }
+.mid { left: 0; right: 0; text-align: center }
+p { position: absolute; font: 400 34px/1.45 Figtree; color: #c4d3ec }
+
+/* The room with the monitor */
+#room { perspective: 2600px; background: radial-gradient(90% 70% at 50% 108%, #131a29 0%, #070a11 55%, #030408 100%) }
+#rig { position: absolute; left: 50%; top: 50%; width: 1280px; height: 720px; margin: -360px 0 0 -640px; transform-style: preserve-3d }
+#spill { position: absolute; inset: -46% -34%; background: radial-gradient(closest-side, #3f7be0 0%, #1c3f86 34%, transparent 74%) }
+#frame { position: absolute; inset: -14px; border-radius: 20px; background: linear-gradient(#23272f, #0c0e12 12%, #0a0c10); box-shadow: 0 0 0 1px #3a404c, 0 60px 120px #000c }
+#neck { position: absolute; left: 50%; top: 100%; width: 210px; height: 150px; margin: 14px 0 0 -105px; background: linear-gradient(90deg, #0b0d11, #2a2f39 45%, #171a20 60%, #090b0e) }
+#foot { position: absolute; left: 50%; top: 100%; width: 470px; height: 16px; margin: 160px 0 0 -235px; border-radius: 10px 10px 3px 3px; background: linear-gradient(#39404d, #0d0f13) }
+#screen { position: absolute; inset: 0; overflow: hidden; border-radius: 6px; background: #020306 }
+#gloss { position: absolute; inset: 0; background: linear-gradient(112deg, #ffffff0d 0%, #ffffff05 30%, transparent 30.2%) }
+.desk { background-size: cover }
+.desk b { position: absolute; left: 50%; bottom: 0; width: 100%; height: 42px; margin-left: -50%; background: #0d1524cc }
+.desk b i { position: absolute; top: 11px; width: 20px; height: 20px; border-radius: 5px; background: #d5e0ee }
+.panel { position: absolute; background-size: 100% 100% }
+
+#shade { position: absolute; inset: 0; background: #02050d }
+.card { position: absolute; background-size: cover; border-radius: 14px; box-shadow: 0 24px 60px #0009, 0 0 0 1px #ffffff1f }
+#window { position: absolute; width: 1280px; height: 760px; border-radius: 14px; overflow: hidden; box-shadow: 0 50px 130px #000c, 0 0 0 1px #ffffff2b; background: #0b1220 }
+#window .pic { inset: 0 }
+.cursor { position: absolute; width: 34px; height: 46px; filter: drop-shadow(0 4px 6px #0009) }
+.ring { position: absolute; width: 90px; height: 90px; margin: -45px; border-radius: 50%; border: 3px solid #fff }
+#grain { position: absolute; inset: -200px; opacity: .028; mix-blend-mode: overlay; pointer-events: none }
+#black { position: absolute; inset: 0; background: #000 }
+</style>
+<body>
+<section class="scene" id="room">
+  <div id="rig">
+    <div id="spill"></div><div id="neck"></div><div id="foot"></div><div id="frame"></div>
+    <div id="screen">
+      <div class="fill desk" id="desk"><b></b></div>
+      <div class="fill" id="show"><div class="pic fill" id="wall"></div><div class="fill" id="panels"></div></div>
+      <svg class="cursor" id="cur1" viewBox="0 0 34 46"><path d="M3 2v34l8.6-7.6L17 42l6.6-2.8L18.2 26H30z" fill="#fff" stroke="#10131a" stroke-width="2.4" stroke-linejoin="round"/></svg>
+      <div id="gloss"></div>
+    </div>
+  </div>
+  <div class="fill" id="veil" style="background:#030817"></div>
+  <h1 class="mid" id="t1" style="top:96px">You step away.</h1>
+  <h1 class="mid" id="t2" style="top:96px">Your screen goes dark.</h1>
+  <h1 class="mid" id="t10" style="top:96px">Opens while you are away.</h1>
+  <h1 class="mid" id="t11" style="top:96px">Closes when you are back.</h1>
+  <div class="pic" id="logo1" style="left:870px;top:356px;width:180px;height:180px"></div>
+  <h1 class="mid" id="t3" style="top:572px;font-size:112px">Meet Ambient Display</h1>
+</section>
+
+<section class="scene" id="features">
+  <div class="pic" id="back" style="inset:-120px -260px;filter:blur(26px) brightness(.5) saturate(1.1)"></div>
+  <div class="fill" id="f1"><div class="panel" id="f1a"></div><div class="panel" id="f1b"></div></div>
+  <div class="fill" id="f2" style="perspective:2200px"><div class="panel" id="f2a"></div><div class="panel" id="f2b"></div><div class="panel" id="f2c"></div></div>
+  <div class="fill" id="f3" style="perspective:2200px"><div class="panel" id="f3a"></div><div class="panel" id="f3b"></div></div>
+  <div class="fill" id="f4"><div class="panel" id="f4a"></div></div>
+  <h1 class="mid" id="t4" style="top:806px">The time, from across the room.</h1>
+  <h1 class="mid" id="t5" style="top:88px">Three calendars, side by side.</h1>
+  <h1 id="t6" style="left:120px;top:210px;width:900px">Live weather. Bangladesh holidays.</h1>
+  <h1 class="mid" id="t7" style="top:300px">A little English, every day.</h1>
+</section>
+
+<section class="scene" id="themes">
+  <div class="fill" id="cuts"></div>
+  <h1 id="name" style="left:76px;top:822px;width:440px;height:240px;display:flex;align-items:center;font-size:62px"></h1>
+  <div class="fill" id="far" style="perspective:2400px;background:radial-gradient(90% 90% at 50% 20%, #111c33, #05080f)"><div id="grid" style="position:absolute;left:960px;top:690px;transform-style:preserve-3d"></div></div>
+  <h1 class="mid" id="t8" style="top:92px">17 themes. Or design your own.</h1>
+</section>
+
+<section class="scene" id="settings" style="perspective:2400px;background:radial-gradient(70% 90% at 72% 42%, #3a63b4 0%, #1a2f60 48%, #0a1126 100%)">
+  <h1 id="t9" style="left:112px;top:352px;width:470px">Make it yours.</h1>
+  <p id="p9" style="left:114px;top:596px;width:400px">Themes, fonts, colors and layout, with a live preview.</p>
+  <div id="window"><div class="pic" id="w0"></div><div class="pic" id="w1"></div><div class="pic" id="w2"></div><div class="pic" id="w3"></div><div class="pic" id="w4"></div>
+    <div class="ring" id="ring"></div>
+    <svg class="cursor" id="cur2" viewBox="0 0 34 46" style="width:26px;height:35px"><path d="M3 2v34l8.6-7.6L17 42l6.6-2.8L18.2 26H30z" fill="#fff" stroke="#10131a" stroke-width="2.4" stroke-linejoin="round"/></svg></div>
+</section>
+
+<section class="scene" id="promise">
+  <div class="pic" id="hero" style="inset:-60px"></div><div class="fill" id="heroShade" style="background:linear-gradient(90deg,#02060ffa 0%,#02060fee 40%,#02060f8c 58%,#02060f1a 100%)"></div>
+  <h1 id="q1" style="left:140px;top:300px;font-size:128px">No account.</h1>
+  <h1 id="q2" style="left:140px;top:456px;font-size:128px">No ads.</h1>
+  <h1 id="q3" style="left:140px;top:612px;font-size:128px">No tracking.</h1>
+</section>
+
+<section class="scene" id="end">
+  <div class="pic" id="endWall" style="inset:-60px"></div><div class="fill" style="background:radial-gradient(46% 56% at 50% 52%, #030817cc, #03081733 100%)"></div>
+  <div class="pic" id="logo2" style="left:850px;top:270px;width:220px;height:220px"></div>
+  <h1 class="mid" id="e1" style="top:536px;font-size:132px">Ambient Display</h1>
+  <p class="mid" id="e2" style="top:716px;font-size:42px;color:#dbe6fb">For Windows 10 and 11</p>
+</section>
+<canvas id="grain" width="580" height="370"></canvas>
+<div id="black"></div>
+
+<script>
+const shots = new URLSearchParams(location.search).get('shots')
+for (const f of ['data.js', 'spots.js']) document.write(`<script src="${shots}/${f}"><\/script>`)
+</script>
+<script>
+const $ = (id) => document.getElementById(id)
+const BEAT = 0.625, BAR = 2.5, LENGTH = 57
+const clamp = (x) => Math.min(1, Math.max(0, x)), mix = (a, b, k) => a + (b - a) * k
+const E = { out: (k) => 1 - (1 - k) ** 3, expo: (k) => (k >= 1 ? 1 : 1 - 2 ** (-10 * k)), io: (k) => (k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2), soft: (k) => k * k * (3 - 2 * k), line: (k) => k }
+/** 0 before a, 1 after b, eased between. */
+const go = (t, a, b, e = E.soft) => e(clamp((t - a) / (b - a)))
+/** In between a and a + i, out between b - o and b. */
+const span = (t, a, b, i = 0.5, o = 0.4) => go(t, a, a + i) * (1 - go(t, b - o, b))
+const url = (f) => `url("${f}")`
+
+/* ---------- pictures ---------- */
+const all = new Set()
+const pic = (el, file) => { all.add(file); el.style.backgroundImage = url(file) }
+const WALL = '../../assets/wallpapers/moonlit-river.jpg', ICON = '../../build/icon.svg'
+pic($('desk'), '../../assets/wallpapers/tea-garden.jpg'); pic($('wall'), WALL); pic($('back'), WALL); pic($('endWall'), WALL); pic($('logo1'), ICON); pic($('logo2'), ICON); pic($('hero'), `${shots}/full-aurora.jpg`)
+for (let i = 0; i < 5; i++) pic($(`w${i}`), `${shots}/set-themes-${i}.jpg`)
+for (let i = 0; i < 9; i++) { const d = document.createElement('i'); d.style.left = `${510 + i * 30}px`; d.style.opacity = i ? 0.42 : 0.95; $('desk').querySelector('b').append(d) }
+
+/** Puts a captured panel at its place on a display that is `w` wide, or anywhere with `x`, `y` and a width. */
+const K = 1280 / 1920
+const ORDER = ['clock', 'date', 'gregorian', 'bangla', 'hijri', 'weather', 'holidays', 'learning']
+const onScreen = ORDER.map((id) => {
+  const b = BOXES[id], d = document.createElement('div'); d.className = 'panel'
+  Object.assign(d.style, { left: `${b.x * K}px`, top: `${b.y * K}px`, width: `${b.width * K}px`, height: `${b.height * K}px` })
+  pic(d, `${shots}/panel-${id}.png`); $('panels').append(d); return d
+})
+const big = (el, id, cx, cy, width) => { const b = BOXES[id], h = (width * b.height) / b.width; Object.assign($(el).style, { left: `${cx - width / 2}px`, top: `${cy - h / 2}px`, width: `${width}px`, height: `${h}px` }); pic($(el), `${shots}/panel-${id}.png`) }
+big('f1a', 'clock', 960, 372, 1560); big('f1b', 'date', 960, 660, 1500)
+big('f2a', 'gregorian', 372, 640, 590); big('f2b', 'bangla', 960, 640, 590); big('f2c', 'hijri', 1548, 640, 590)
+big('f3a', 'weather', 1420, 540, 830); big('f3b', 'holidays', 560, 750, 940)
+big('f4a', 'learning', 960, 668, 1640)
+
+const CUTS = ['aurora', 'golden-sunset', 'neon-city', 'nature', 'bangladesh-night', 'royal-gold', 'glassmorphism', 'ocean']
+const cuts = CUTS.map((id) => { const d = document.createElement('div'); d.className = 'pic fill'; pic(d, `${shots}/full-${id}.jpg`); $('cuts').append(d); return d })
+/* The wall of screens: three rows of 6, 5 and 6, with the last cut in the middle, where the camera starts. */
+const CW = 470, CH = 264, GAP = 30
+const rest = THEMES.map((x) => x.id).filter((id) => id !== 'ocean'); rest.splice(8, 0, 'ocean')
+const cards = rest.map((id, i) => {
+  const row = i < 6 ? 0 : i < 11 ? 1 : 2, n = row === 1 ? 5 : 6, col = i - [0, 6, 11][row]
+  const d = document.createElement('div'); d.className = 'card'; const x = (col - (n - 1) / 2) * (CW + GAP), y = (row - 1) * (CH + GAP)
+  Object.assign(d.style, { width: `${CW}px`, height: `${CH}px`, left: `${x - CW / 2}px`, top: `${y - CH / 2}px` }); pic(d, `${shots}/full-${id}.jpg`); $('grid').append(d); return { d, id, x, y }
+})
+
+/* ---------- text ---------- */
+for (const h of document.querySelectorAll('h1')) if (h.id !== 'name') h.innerHTML = h.textContent.split(' ').map((w) => `<span class="w"><i>${w}</i></span>`).join(' ')
+/** Words rise out of a line one after the other, and the line lifts away at the end. */
+function line(id, t, a, b, late = 0.07) {
+  const h = $(id), on = t > a - 0.05 && t < b
+  h.style.visibility = on ? 'visible' : 'hidden'
+  if (!on) return
+  h.querySelectorAll('i').forEach((w, i) => { const k = go(t, a + i * late, a + i * late + 0.95, E.expo); w.style.transform = `translateY(${(1 - k) * 112}%)` })
+  const o = go(t, b - 0.32, b); h.style.opacity = 1 - o; h.style.transform = `translateY(${-26 * o}px)`
+}
+
+/* ---------- grain, against bands in the dark skies ---------- */
+const g = $('grain').getContext('2d'), noise = g.createImageData(580, 370)
+{ let s = 11; for (let i = 0; i < noise.data.length; i += 4) { s = (s * 16807) % 2147483647; const v = s % 256; noise.data[i] = noise.data[i + 1] = noise.data[i + 2] = v; noise.data[i + 3] = 255 } g.putImageData(noise, 0, 0) }
+Object.assign($('grain').style, { width: '2320px', height: '1480px' })
+
+const show = (id, on) => { $(id).style.display = on ? '' : 'none'; return on }
+const place = (el, s) => { el.style.transform = s }
+window.seek = (t) => {
+  /* 0 to 10 s and 40 to 45 s: the monitor */
+  if (show('room', t < 4 * BAR || (t >= 16 * BAR && t < 18 * BAR))) {
+    const first = t < 20, u = first ? t : t - 40
+    const off = first ? go(t, 2.0, 2.7) : 0 // the screen turns off
+    const push = first ? go(t, 5.15, 7.7, E.io) : 0 // the camera moves in until the display fills the picture
+    const drift = first ? mix(0.8, 0.86, go(t, 0, 5, E.line)) : mix(0.88, 0.83, go(u, 0, 5, E.line))
+    const s = mix(drift, 1.5, push) * (1 + 0.012 * go(t, 7.7, 10, E.line) * (first ? 1 : 0))
+    place($('rig'), `translateY(${mix(118, 0, push)}px) rotateX(${mix(3, 0, push)}deg) rotateY(${mix(first ? mix(-9, -5, t / 5) : mix(7, 3, u / 5), 0, push)}deg) scale(${s})`)
+    const on = first ? go(t, 5.0, 5.35, E.out) : go(u, 1.05, 1.75) * (1 - go(u, 3.2, 3.5))
+    $('desk').style.opacity = first ? (t < 5 ? 1 - off : 0) : 1
+    $('desk').style.filter = `brightness(${mix(0.72, 0.4, off)})`
+    $('show').style.opacity = on
+    $('spill').style.opacity = first ? 0.16 * (1 - off) + 0.72 * on * (1 - push) : mix(0.18, 0.62, on)
+    place($('wall'), `scale(${first ? 1.14 - 0.1 * go(t, 5, 10, E.out) : 1.04})`)
+    onScreen.forEach((d, i) => {
+      if (!first) { d.style.opacity = 1; d.style.transform = ''; return }
+      const a = 5 + BEAT * (0.9 + i * 0.5), k = go(t, a, a + 0.95, E.expo)
+      d.style.opacity = go(t, a, a + 0.3); place(d, `translateY(${(1 - k) * 46}px) scale(${mix(0.93, 1, k)})`)
+    })
+    const veil = first ? span(t, 7.95, 10.2, 0.45, 0.01) : 0
+    $('veil').style.opacity = veil * 0.8; $('rig').style.filter = veil ? `blur(${veil * 9}px)` : ''
+    const lk = go(t, 8.0, 8.9, E.expo); $('logo1').style.opacity = first ? go(t, 8.0, 8.3) : 0; place($('logo1'), `scale(${mix(0.7, 1, lk)})`)
+    line('t1', t, 0.35, 2.35); line('t2', t, 2.6, 4.85); line('t3', t, 8.15, 10.3)
+    line('t10', t, 40.25, 42.45); line('t11', t, 42.65, 45.3)
+    // The pointer comes back, and the display is gone at once.
+    const m = go(u, 2.95, 3.75, E.io); $('cur1').style.opacity = first ? 0 : go(u, 2.9, 3.0)
+    $('cur1').style.left = `${mix(820, 640, m)}px`; $('cur1').style.top = `${mix(560, 330, m) + Math.sin(m * 3.1) * 40}px`
+  }
+
+  /* 10 to 25 s: four features */
+  if (show('features', t >= 4 * BAR && t < 10 * BAR)) {
+    const at = [4, 5.5, 7, 8.5, 10].map((b) => b * BAR)
+    const slide = go(t, at[1] - 0.3, at[1] + 0.5, E.io) + go(t, at[2] - 0.3, at[2] + 0.5, E.io) + go(t, at[3] - 0.3, at[3] + 0.5, E.io)
+    place($('back'), `translateX(${130 - slide * 80 - (t - 10) * 2}px) scale(1.05)`)
+    /** A panel comes in from the right and leaves to the left, faster than the background. */
+    const fly = (el, n, late, tilt = 0, lift = 0) => {
+      const a = at[n] + late, b = at[n + 1] - 0.32 + late * 0.4
+      const i = n === 0 && late === 0 ? go(t, a - 0.05, a + 1, E.expo) : go(t, a - 0.12, a + 1, E.expo), o = n === 3 ? go(t, b + 0.05, b + 0.32, E.soft) : go(t, b, b + 0.42, (k) => k ** 2.6)
+      const still = (t - a) * 9
+      $(el).style.opacity = go(t, a - 0.12, a + 0.16) * (1 - go(t, b + 0.18, b + 0.42))
+      place($(el), n === 3 ? `translateX(${(1 - i) * 520 - still}px) scale(${1 + o * 0.35})` : `translateX(${(1 - i) * 640 - o * 620 - still}px) translateY(${lift}px) rotateY(${tilt - (1 - i) * 24}deg)`)
+    }
+    show('f1', t < at[1] + 0.3); show('f2', t > at[1] - 0.3 && t < at[2] + 0.3); show('f3', t > at[2] - 0.3 && t < at[3] + 0.3); show('f4', t > at[3] - 0.3)
+    fly('f1a', 0, 0); fly('f1b', 0, 0.16)
+    ;['f2a', 'f2b', 'f2c'].forEach((el, i) => {
+      fly(el, 1, i * 0.1, [8, 0, -8][i])
+      // Each calendar steps forward on its beat.
+      const p = span(t, at[1] + BEAT * (1.5 + i * 1.1), at[1] + BEAT * (1.5 + i * 1.1) + 1.0, 0.25, 0.5)
+      $(el).style.transform += ` scale(${1 + 0.06 * p})`; $(el).style.filter = `brightness(${1 + 0.16 * p})`
+    })
+    fly('f3a', 2, 0.08, -9); fly('f3b', 2, 0.26, 6)
+    fly('f4a', 3, 0.04)
+    line('t4', t, at[0] + 0.3, at[1] - 0.05); line('t5', t, at[1] + 0.2, at[2] - 0.05); line('t6', t, at[2] + 0.2, at[3] - 0.05); line('t7', t, at[3] + 0.2, at[4] - 0.02)
+    $('features').style.opacity = go(t, 10, 10.25)
+  }
+
+  /* 25 to 35 s: one theme on every beat, then all of them */
+  if (show('themes', t >= 10 * BAR && t < 14 * BAR)) {
+    const u = t - 25, n = Math.min(7, Math.floor(u / BEAT)), k = u - n * BEAT, far = go(t, 30, 31.7, E.io)
+    show('cuts', t < 30)
+    cuts.forEach((d, i) => { d.style.display = i === n ? '' : 'none'; if (i === n) { place(d, `scale(${1.075 - 0.075 * E.expo(clamp(k / 0.9))})`); d.style.filter = `brightness(${1 + 0.5 * (1 - go(k, 0, 0.22))})` } })
+    $('name').textContent = THEMES.find((x) => x.id === CUTS[n]).name; $('name').style.opacity = t < 30 ? go(k, 0.02, 0.12) : 0; place($('name'), `translateX(${(1 - E.expo(clamp(k / 0.5))) * 46}px)`)
+    if (show('far', t >= 30)) {
+      const home = cards.find((c) => c.id === 'ocean'), s = mix(1920 / CW, 0.69, far)
+      place($('grid'), `translate(${-home.x * s * (1 - far) - 24 * go(t, 31, 35, E.line)}px, ${mix(-150, -52, far) - home.y * s * (1 - far)}px) rotateX(${20 * far}deg) scale(${s})`)
+      for (const c of cards) { const far0 = Math.hypot(c.x - home.x, c.y - home.y) / 1500; c.d.style.opacity = c === home ? 1 : go(t, 30.1 + far0 * 0.5, 30.5 + far0 * 0.7); c.d.style.borderRadius = `${14 * far}px` }
+      $('far').style.opacity = 1 - go(t, 34.7, 35)
+    }
+    line('t8', t, 31.35, 34.95)
+  }
+
+  /* 35 to 40 s: the settings, with real clicks */
+  if (show('settings', t >= 14 * BAR && t < 16 * BAR)) {
+    const u = t - 35, i = go(u, -0.1, 1.25, E.expo), clicks = [14.6, 15.0, 15.4, 15.8].map((b) => b * BAR)
+    const S2 = 0.985, spots = [[700, 640], SPOTS.theme0, SPOTS.theme1, SPOTS.theme2, SPOTS.apply]
+    place($('window'), `translate(${mix(1100, 590, i) - u * 5}px, 160px) rotateY(${mix(-34, -7 + u * 0.7, i)}deg) scale(${S2})`)
+    $('window').style.transformOrigin = '50% 50%'
+    let x = spots[0][0], y = spots[0][1]
+    clicks.forEach((c, j) => { const k = go(t, c - 0.62, c - 0.1, E.io); x = mix(x, spots[j + 1][0], k); y = mix(y, spots[j + 1][1], k) })
+    const press = Math.max(...clicks.map((c) => span(t, c - 0.07, c + 0.16, 0.07, 0.12)))
+    $('cur2').style.left = `${x - 3}px`; $('cur2').style.top = `${y - 2}px`; place($('cur2'), `scale(${1 - 0.16 * press})`)
+    const last = clicks.filter((c) => t >= c).pop(), r = last ? go(t, last, last + 0.5, E.out) : 1
+    Object.assign($('ring').style, { left: `${x}px`, top: `${y}px`, opacity: last ? (1 - r) * 0.8 : 0, transform: `scale(${mix(0.2, 1, r)})` })
+    for (let j = 1; j < 5; j++) $(`w${j}`).style.opacity = go(t, clicks[j - 1], clicks[j - 1] + 0.3)
+    line('t9', t, 35.25, 39.95); $('p9').style.opacity = span(t, 35.8, 39.95, 0.6, 0.3); place($('p9'), `translateY(${(1 - go(t, 35.8, 36.6, E.out)) * 18}px)`)
+    $('settings').style.opacity = go(t, 35, 35.2) * (1 - go(t, 39.75, 40))
+  }
+
+  /* 45 to 50 s: what it does not do */
+  if (show('promise', t >= 18 * BAR && t < 20 * BAR)) {
+    const u = t - 45
+    place($('hero'), `scale(${1.2 - 0.016 * u}) translateX(${96 - u * 10}px)`); $('hero').style.filter = `brightness(${1 + 1.3 * (1 - go(u, 0, 0.4))})`
+    ;['q1', 'q2', 'q3'].forEach((q, i) => line(q, t, 45.05 + i * BEAT * 1.5, 49.95))
+  }
+
+  /* 50 to 57 s: the end */
+  if (show('end', t >= 20 * BAR)) {
+    const u = t - 50, k = go(u, 0.05, 1.2, E.expo)
+    place($('endWall'), `scale(${1.12 - 0.012 * u})`); $('end').style.opacity = go(u, 0, 0.35)
+    $('logo2').style.opacity = go(u, 0.05, 0.4); place($('logo2'), `translateY(${(1 - k) * 40}px) scale(${mix(0.8, 1, k)})`)
+    line('e1', t, 50.4, 60, 0.12); $('e2').style.opacity = go(u, 1.2, 2.0); place($('e2'), `translateY(${(1 - go(u, 1.2, 2.2, E.out)) * 16}px)`)
+  }
+
+  const f = Math.round(t * 60); place($('grain'), `translate(${(f * 73) % 190}px, ${(f * 131) % 190}px)`)
+  $('black').style.opacity = Math.max(1 - go(t, 0, 0.8), go(t, 55.6, 56.9))
+}
+window.ready = Promise.all([document.fonts.load('600 92px Outfit'), document.fonts.load('400 34px Figtree'), ...[...all].map((src) => { const i = new Image(); i.src = src; return i.decode() })]).then(() => LENGTH)
+</script>

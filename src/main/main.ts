@@ -6,12 +6,13 @@ import path from 'node:path'
 import type { AppState, DisplayMode, Result, UpdateState } from '../shared/api'
 import { exportJson, importItems } from '../shared/content'
 import { DEFAULTS, DeepPartial, Settings, WALLPAPERS, mergePatch, sanitize } from '../shared/settings'
+import { PRIVACY_URL, STORE } from '../shared/store'
 import { Displays, PRELOAD, displayInfo } from './displays'
 import { disableSaver, enableSaver, saverStatus } from './saver'
 import { HolidayService, WeatherService } from './services'
 import { readJson, writeAtomic } from './store'
 import { Watcher } from './watcher'
-import { nativeReady, startSaver } from './win32'
+import { appWindows, nativeReady, startSaver } from './win32'
 
 const args = process.argv.slice(1).map((a) => a.toLowerCase())
 /** Started by AmbientDisplay.scr. Runs beside the tray app, because Windows may use a separate secure desktop. */
@@ -20,7 +21,7 @@ const NAME = 'Ambient Display'
 const IMAGE = /\.(jpe?g|png|webp|avif|gif|bmp)$/i
 
 app.setName(NAME)
-app.setAppUserModelId('com.farzine.ambientdisplay')
+if (!STORE) app.setAppUserModelId('com.farzine.ambientdisplay') // a Store package brings its own
 const dataDir = process.env.AMBIENT_DATA_DIR || path.join(app.getPath('appData'), NAME)
 app.setPath('userData', dataDir)
 app.setPath('sessionData', path.join(dataDir, asSaver ? 'saver-session' : 'session'))
@@ -96,7 +97,7 @@ async function lockNow(): Promise<Result> {
   return r
 }
 function applyAutostart() {
-  if (process.platform !== 'win32' || !app.isPackaged) return
+  if (STORE || process.platform !== 'win32' || !app.isPackaged) return // store/extensions.xml does this for the Store
   app.setLoginItemSettings({ openAtLogin: settings.windows.autostart, path: process.env.PORTABLE_EXECUTABLE_FILE || process.execPath, args: settings.windows.startHidden ? ['--hidden'] : ['--show'] })
 }
 function bindShortcut() {
@@ -154,7 +155,7 @@ function buildTray() {
   const paused = !!watcher && Date.now() < watcher.pausedUntil
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Show display', click: () => displays.show('manual') },
-    { label: 'Lock PC and show display', click: () => void lockNow().then((r) => { if (!r.ok) void dialog.showMessageBox({ type: 'info', title: NAME, message: r.message }) }) },
+    ...(STORE ? [] : [{ label: 'Lock PC and show display', click: () => void lockNow().then((r) => { if (!r.ok) void dialog.showMessageBox({ type: 'info', title: NAME, message: r.message }) }) }]),
     { label: 'Settings', click: openSettings },
     { type: 'separator' },
     { label: paused ? 'Turn automatic display back on' : 'Pause automatic display for 1 hour', click: () => { watcher!.pausedUntil = paused ? 0 : Date.now() + 3_600_000; buildTray(); if (!paused) setTimeout(buildTray, 3_600_500) } },
@@ -170,7 +171,7 @@ function setUpdate(status: UpdateState['status'], message: string) {
   for (const w of windows()) w.webContents.send('update', update)
 }
 function setupUpdates() {
-  update.supported = process.platform === 'win32' && app.isPackaged && !process.env.PORTABLE_EXECUTABLE_FILE
+  update.supported = process.platform === 'win32' && app.isPackaged && !STORE && !process.env.PORTABLE_EXECUTABLE_FILE
   if (!update.supported) { update.message = 'Automatic updates work in the installed Windows version.'; return }
   autoUpdater.autoInstallOnAppQuit = true
   autoUpdater.on('update-not-available', () => setUpdate('none', 'You have the latest version.'))
@@ -205,6 +206,8 @@ async function saveFile(defaultPath: string, text: string): Promise<Result> {
   fs.writeFileSync(r.filePath, text, 'utf8')
   return ok(`Saved to ${r.filePath}`)
 }
+/** Windows keeps the files of a Store app in the folder of its package. Other programs, such as Explorer, only find them there. */
+const realDataDir = () => { try { return fs.realpathSync.native(dataDir) } catch { return dataDir } }
 function handlers() {
   const on = (name: string, fn: (...a: any[]) => unknown) => ipcMain.handle(name, (e, ...a) => {
     if (!e.senderFrame?.url.startsWith('app://ambient/')) throw new Error('Not allowed')
@@ -288,14 +291,14 @@ function handlers() {
     return saverWork
   })
   on('lock-now', lockNow)
-  on('open-saver-panel', () => shell.openExternal('ms-settings:lockscreen'))
+  on('open-startup', () => shell.openExternal('ms-settings:startupapps'))
   on('shortcut-ok', () => shortcutOk)
-  on('info', () => ({ version: app.getVersion(), electron: process.versions.electron, portable: !!process.env.PORTABLE_EXECUTABLE_FILE, platform: process.platform, dataFolder: dataDir }))
+  on('info', () => ({ version: app.getVersion(), electron: process.versions.electron, portable: !!process.env.PORTABLE_EXECUTABLE_FILE, platform: process.platform, dataFolder: realDataDir() }))
   on('update-state', () => update)
   on('check-update', checkUpdate)
   on('install-update', () => { if (update.status === 'ready') autoUpdater.quitAndInstall() })
-  on('open-data', () => shell.openPath(dataDir))
-  on('open-link', (u: string) => { if (['https://open-meteo.com/', 'https://openweathermap.org/api', 'https://openweathermap.org/'].includes(u)) return shell.openExternal(u) })
+  on('open-data', () => shell.openPath(realDataDir()))
+  on('open-link', (u: string) => { if (['https://open-meteo.com/', 'https://openweathermap.org/api', 'https://openweathermap.org/', PRIVACY_URL].includes(u)) return shell.openExternal(u) })
   ipcMain.on('exit', () => { if (asSaver) app.exit(0); else { displays.close(); maybeQuit() } })
   ipcMain.on('fullscreen', (e) => displays.toggleFullscreen(BrowserWindow.fromWebContents(e.sender)))
   ipcMain.on('settings', () => { if (!asSaver) openSettings() })
@@ -303,7 +306,7 @@ function handlers() {
 
 function open(argv: string[]) {
   if (argv.includes('--settings')) openSettings()
-  else if (!argv.includes('--hidden')) displays.show('manual')
+  else if (!argv.includes('--hidden') && !(argv.includes('--startup') && settings.windows.startHidden)) displays.show('manual')
 }
 
 async function start() {
@@ -334,5 +337,5 @@ async function start() {
   setTimeout(() => void holidays.autoUpdate(), 20_000)
   open(args)
   // Only for the automated tests, which start the app with a separate data folder.
-  if (process.env.AMBIENT_TEST === '1') Object.assign(globalThis, { ambientTest: { displays, watcher, weather, holidays, nativeReady, settings: () => settings, change: (p: DeepPartial<Settings>) => setSettings(mergePatch(settings, p)), net } })
+  if (process.env.AMBIENT_TEST === '1') Object.assign(globalThis, { ambientTest: { displays, watcher, weather, holidays, nativeReady, appWindows, settings: () => settings, change: (p: DeepPartial<Settings>) => setSettings(mergePatch(settings, p)), net } })
 }

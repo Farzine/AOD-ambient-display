@@ -1,6 +1,7 @@
 import type { Category, CustomItem } from './content'
 import type { HolidayKind, PersonalDay } from './holidays'
 import type { Numerals } from './calendars'
+import { STORE } from './store'
 
 export type WidgetId = 'clock' | 'date' | 'gregorian' | 'bangla' | 'hijri' | 'weather' | 'holidays' | 'learning'
 export const WIDGETS: { id: WidgetId; label: string }[] = [
@@ -13,7 +14,7 @@ export type Layout = Record<WidgetId, Box>
 const box = (x: number, y: number, w: number, h: number, visible = true): Box => ({ visible, x, y, w, h })
 
 export const LAYOUTS: { id: string; label: string; boxes: Layout }[] = [
-  { id: 'classic', label: 'Classic (like the reference)', boxes: { clock: box(25, 4, 50, 21), date: box(20, 25.2, 60, 6.8), gregorian: box(1.4, 33.8, 25.2, 41.8), bangla: box(27.2, 33.8, 24.7, 41.8), hijri: box(52.5, 33.8, 25.1, 41.8), weather: box(78.3, 33.8, 20.4, 41.8), holidays: box(72.6, 77.6, 26.1, 19.6), learning: box(28, 86.6, 43.6, 11) } },
+  { id: 'classic', label: 'Classic', boxes: { clock: box(25, 4, 50, 21), date: box(20, 25.2, 60, 6.8), gregorian: box(1.4, 33.8, 25.2, 41.8), bangla: box(27.2, 33.8, 24.7, 41.8), hijri: box(52.5, 33.8, 25.1, 41.8), weather: box(78.3, 33.8, 20.4, 41.8), holidays: box(72.6, 77.6, 26.1, 19.6), learning: box(28, 86.6, 43.6, 11) } },
   { id: 'learning', label: 'Learning first', boxes: { clock: box(3, 4, 40, 21), date: box(3, 26, 40, 6.5), learning: box(46, 6, 51, 26), gregorian: box(3, 37, 22.8, 38), bangla: box(26.8, 37, 22.8, 38), hijri: box(50.6, 37, 22.8, 38), weather: box(74.4, 37, 22.6, 38), holidays: box(3, 78, 94, 17) } },
   { id: 'clock', label: 'Clock and weather', boxes: { clock: box(12, 16, 76, 38), date: box(18, 56, 64, 8), weather: box(60, 70, 34, 24), learning: box(6, 74, 50, 16), gregorian: box(3, 34, 22, 38, false), bangla: box(27, 34, 22, 38, false), hijri: box(51, 34, 22, 38, false), holidays: box(75, 5, 22, 26, false) } },
   { id: 'side', label: 'Clock on the side', boxes: { clock: box(3, 8, 44, 24), date: box(3, 33, 44, 7), weather: box(3, 45, 22, 42), holidays: box(26, 45, 21, 42), gregorian: box(50, 6, 23, 40), bangla: box(74, 6, 23, 40), hijri: box(50, 49, 23, 38), learning: box(74, 49, 23, 38) } },
@@ -58,7 +59,7 @@ export interface Settings {
   learning: { category: Category; rotate: Category[]; mode: 'single' | 'rotate'; order: 'daily' | 'shuffle' | 'sequence'; seconds: number; language: 'both' | 'english' | 'bangla'; notes: boolean; textScale: number; color: string; color2: string; items: CustomItem[] }
   layout: { boxes: Layout; portraitAuto: boolean }
   windows: {
-    engine: 'app' | 'windows' | 'off'; idleMinutes: number; exitOn: 'any' | 'click' | 'key'; respectBusy: boolean; onBattery: boolean; keepAwake: boolean; autostart: boolean; startHidden: boolean
+    engine: 'app' | 'windows' | 'off'; idleMinutes: number; exitOn: 'any' | 'click' | 'key'; respectBusy: boolean; /** Never opens by itself over an open app window. */ emptyOnly: boolean; onBattery: boolean; keepAwake: boolean; autostart: boolean; startHidden: boolean
     onLock: boolean; onUnlock: boolean; onWake: 'off' | 'restore' | 'always'; shortcut: string; screensaverSecure: boolean; monitor: string; allMonitors: 'one' | 'all' | 'black'
   }
   themes: { active: string; saved: SavedTheme[] }
@@ -69,7 +70,7 @@ const NAVY: Panels = {
   padding: 1, margin: 0, textColor: '#ffffff', mutedColor: '#c9d6f0', accent: '#1e7bff', accentBangla: '#1fa35a', accentHijri: '#6a3fe0', holidayColor: '#ffc24b', font: 'Hind Siliguri', textScale: 1, widgetOpacity: 1, tinted: true,
 }
 const NIGHT_BG: Background = {
-  type: 'wallpaper', solid: '#0a1630', gradient: { from: '#0b1f4d', via: '#1d2a6b', to: '#4b2a7b', angle: 135 }, wallpaper: 'night-lake', image: '', dynamic: 'stars',
+  type: 'wallpaper', solid: '#0a1630', gradient: { from: '#0b1f4d', via: '#1d2a6b', to: '#4b2a7b', angle: 135 }, wallpaper: STORE ? 'moonlit-river' : 'night-lake', image: '', dynamic: 'stars',
   slideshow: { source: 'wallpapers', folder: '', minutes: 10, shuffle: false }, fit: 'cover',
 }
 const FX: Effects = { blur: 0, brightness: 1, saturation: 1, dim: 0, overlayColor: '#000000', overlay: 0, darkMode: 'off', darkFrom: '22:00', darkTo: '06:00' }
@@ -124,7 +125,7 @@ export const DEFAULTS: Settings = {
   panels: NAVY,
   learning: { category: 'vocabulary', rotate: ['vocabulary', 'phrases', 'idioms', 'motivation'], mode: 'single', order: 'shuffle', seconds: 60, language: 'both', notes: true, textScale: 1, ...LEARN, items: [] },
   layout: { boxes: LAYOUTS[0].boxes, portraitAuto: true },
-  windows: { engine: 'app', idleMinutes: 5, exitOn: 'any', respectBusy: true, onBattery: true, keepAwake: true, autostart: false, startHidden: true, onLock: true, onUnlock: false, onWake: 'restore', shortcut: 'Control+Alt+D', screensaverSecure: true, monitor: 'primary', allMonitors: 'one' },
+  windows: { engine: 'app', idleMinutes: 5, exitOn: 'any', respectBusy: true, emptyOnly: true, onBattery: true, keepAwake: true, autostart: false, startHidden: true, onLock: true, onUnlock: false, onWake: 'restore', shortcut: 'Control+Alt+D', screensaverSecure: true, monitor: 'primary', allMonitors: 'one' },
   themes: { active: 'midnight-blue', saved: [] },
 }
 
@@ -145,7 +146,7 @@ const ENUMS: Record<string, readonly unknown[]> = {
   'background.type': ['solid', 'gradient', 'wallpaper', 'image', 'dynamic', 'slideshow'], 'background.dynamic': ['stars', 'aurora', 'rain', 'fireflies', 'daylight'], 'background.slideshow.source': ['wallpapers', 'images', 'folder'], 'background.fit': ['cover', 'contain'],
   'effects.darkMode': ['off', 'on', 'schedule'], 'learning.category': ['vocabulary', 'phrases', 'idioms', 'motivation', 'thoughts', 'jokes', 'facts', 'lessons', 'famous', 'custom'],
   'learning.mode': ['single', 'rotate'], 'learning.order': ['daily', 'shuffle', 'sequence'], 'learning.language': ['both', 'english', 'bangla'],
-  'windows.engine': ['app', 'windows', 'off'], 'windows.onWake': ['off', 'restore', 'always'], 'windows.exitOn': ['any', 'click', 'key'], 'windows.allMonitors': ['one', 'all', 'black'],
+  'windows.engine': STORE ? ['app', 'off'] : ['app', 'windows', 'off'], 'windows.onWake': ['off', 'restore', 'always'], 'windows.exitOn': ['any', 'click', 'key'], 'windows.allMonitors': ['one', 'all', 'black'],
 }
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const COLOR = /^#[0-9a-f]{6}$/i
@@ -212,7 +213,9 @@ export function mergePatch<T>(base: T, patch: DeepPartial<NoInfer<T>>): T {
 }
 
 export const WALLPAPERS = [
-  { id: 'night-lake', label: 'Moonlit lake' }, { id: 'river-sunset', label: 'River sunset' }, { id: 'tea-garden', label: 'Tea garden hills' }, { id: 'bangladesh-night', label: 'Bangladesh night' },
+  // Rebuilt from a picture whose owner is not known, so the Store build leaves it out.
+  ...(STORE ? [] : [{ id: 'night-lake', label: 'Moonlit lake' }]),
+  { id: 'moonlit-river', label: 'Moonlit river' }, { id: 'river-sunset', label: 'River sunset' }, { id: 'tea-garden', label: 'Tea garden hills' }, { id: 'bangladesh-night', label: 'Bangladesh night' },
   { id: 'milky-way', label: 'Milky Way' }, { id: 'modern-gradient', label: 'Modern gradient' }, { id: 'black-silk', label: 'Black silk' },
 ]
 export const FONTS = ['Hind Siliguri', 'Figtree', 'Inter', 'Outfit', 'Montserrat', 'Rajdhani', 'Orbitron', 'Playfair Display', 'Noto Sans Bengali', 'Noto Serif Bengali', 'Noto Naskh Arabic']

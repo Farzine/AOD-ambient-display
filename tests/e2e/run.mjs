@@ -73,6 +73,14 @@ check('reaches the Windows API', async () => {
   yes(await app.evaluate(() => globalThis.ambientTest.nativeReady()), 'koffi did not load, so the screensaver, lock and busy checks do nothing')
   await app.close()
 })
+check('waits in the tray when Windows starts it, if that is chosen', async () => {
+  for (const [startHidden, expected] of [[true, null], [false, 'manual']]) {
+    const { app } = await start({ args: ['--startup'], settings: { ...quiet, windows: { startHidden, idleMinutes: 240 } } })
+    await waitFor(() => app.evaluate(() => !!globalThis.ambientTest), 'start')
+    eq(await mode(app), expected, `start quietly: ${startHidden}`)
+    await app.close()
+  }
+})
 check('works offline with saved, old and missing weather', async () => {
   const offline = { ...quiet, holidays: { source: 'none' } }
   // Offline from the first request on: nothing listens on this port. Going offline later would race with the refresh at the start.
@@ -130,7 +138,7 @@ check('fits every panel at common screen sizes', async () => {
   await app.close()
 })
 check('opens after idle time and closes on mouse movement', async () => {
-  const { app } = await start({ args: ['--hidden'], settings: { ...quiet, windows: { idleMinutes: 1, respectBusy: false } } })
+  const { app } = await start({ args: ['--hidden'], settings: { ...quiet, windows: { idleMinutes: 1, respectBusy: false, emptyOnly: false } } })
   await waitFor(() => app.evaluate(() => !!globalThis.ambientTest), 'start')
   const set = (n) => app.evaluate((_e, n) => { const w = globalThis.ambientTest.watcher; w.idleSeconds = () => n; w.tick() }, n)
   await set(30); eq(await mode(app), null, 'before the idle time')
@@ -149,8 +157,36 @@ check('opens after idle time and closes on mouse movement', async () => {
   await waitFor(async () => (await mode(app)) === null, 'it did not close on mouse movement')
   await app.close()
 })
+check('stays closed while an app window is open', async () => {
+  const { app } = await start({ args: ['--hidden'], settings: { ...quiet, windows: { idleMinutes: 1, respectBusy: false, onUnlock: true, onWake: 'always' } } })
+  await waitFor(() => app.evaluate(() => !!globalThis.ambientTest), 'start')
+  const fire = (...names) => app.evaluate(({ powerMonitor }, names) => { for (const n of names) powerMonitor.emit(n) }, names)
+  const idle = () => app.evaluate(() => { const w = globalThis.ambientTest.watcher; w.idleSeconds = () => 61; w.tick(); w.idleSeconds = () => 0 })
+  const close = () => app.evaluate(() => globalThis.ambientTest.displays.close())
+  const appOpen = (v) => app.evaluate((_e, v) => { globalThis.ambientTest.watcher.appOpen = () => v }, v)
+  await appOpen(true)
+  await idle(); eq(await mode(app), null, 'idle')
+  await fire('lock-screen'); eq(await mode(app), null, 'lock'); await fire('unlock-screen'); eq(await mode(app), null, 'unlock')
+  await fire('suspend', 'resume'); eq(await mode(app), null, 'wake')
+  await app.evaluate(() => globalThis.ambientTest.displays.show('manual')); eq(await mode(app), 'manual', 'the shortcut and the tray icon still open it'); await close()
+  await appOpen(false); await idle(); eq(await mode(app), 'idle', 'with an empty desktop'); await close()
+  await appOpen(true); await app.evaluate(() => globalThis.ambientTest.change({ windows: { emptyOnly: false } })); await idle(); eq(await mode(app), 'idle', 'with the option off'); await close()
+  if (process.platform === 'win32') {
+    // The settings window of a second copy stands in for another program. Its own title keeps other windows on this PC out of the check.
+    const title = `Other program ${process.pid}`, seen = () => app.evaluate((_e, title) => globalThis.ambientTest.appWindows().some((w) => w.title === title), title)
+    const other = await start({ args: ['--settings'] })
+    const p = await waitFor(() => other.app.windows()[0], 'window'); await p.waitForSelector('nav button')
+    yes(!(await seen()), 'not there yet'); await other.app.evaluate(({ BrowserWindow }, title) => BrowserWindow.getAllWindows()[0].setTitle(title), title)
+    await waitFor(seen, 'the window of the other program was not seen')
+    yes(await app.evaluate(() => globalThis.ambientTest.displays.appOpen()), 'a window on this monitor must count')
+    await other.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].minimize())
+    await waitFor(async () => !(await seen()), 'a minimized window must not count')
+    await other.app.close()
+  }
+  await app.close()
+})
 check('handles lock, unlock, sleep and wake', async () => {
-  const { app } = await start({ args: ['--hidden'], settings: { ...quiet, windows: { onLock: false } } })
+  const { app } = await start({ args: ['--hidden'], settings: { ...quiet, windows: { onLock: false, emptyOnly: false } } })
   await waitFor(() => app.evaluate(() => !!globalThis.ambientTest), 'start')
   const fire = (...names) => app.evaluate(({ powerMonitor }, names) => { for (const n of names) powerMonitor.emit(n) }, names)
   const close = () => app.evaluate(() => globalThis.ambientTest.displays.close())

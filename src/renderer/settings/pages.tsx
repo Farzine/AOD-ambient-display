@@ -5,6 +5,7 @@ import { CATEGORIES, Category } from '../../shared/content'
 import { isValidKey, localKey, parseKey } from '../../shared/dates'
 import { ALL_KINDS, KIND_LABEL, occasionsInYear } from '../../shared/holidays'
 import { FONTS, LAYOUTS, THEMES, WALLPAPERS, WIDGETS, applyLook, lookOf } from '../../shared/settings'
+import { PRIVACY_URL, STORE } from '../../shared/store'
 import { CITIES, Place } from '../../shared/weather'
 import { SKIES, daylight } from '../Background'
 import { ago, dateTexts, fontStack } from '../Dashboard'
@@ -32,7 +33,7 @@ export function General({ s, edit }: PageProps) {
         <Toggle label="Animations" hint="Turn off to use the least processor time." value={g.animations} onChange={(animations) => edit({ general: { animations } })} />
         <Toggle label="Keep running in the system tray" hint="Needed for the automatic display. When off, the app ends when you close it." value={g.closeToTray} onChange={(closeToTray) => edit({ general: { closeToTray } })} />
       </Section>
-      <Section title="App updates" hint="The app can update itself from a web folder that holds the new installer and its latest.yml file. The README explains how to set one up.">
+      {!STORE && <Section title="App updates" hint="The app can update itself from a web folder that holds the new installer and its latest.yml file. The README explains how to set one up.">
         <Field label="Update address" stack><Text label="Update address" className="w-full" placeholder="https://example.com/ambient-display/" value={g.updateFeed} onCommit={(updateFeed) => edit({ general: { updateFeed } })} /></Field>
         {g.updateFeed && <>
           <Toggle label="Check when the app starts" value={g.autoUpdate} onChange={(autoUpdate) => edit({ general: { autoUpdate } })} />
@@ -41,7 +42,7 @@ export function General({ s, edit }: PageProps) {
             <span className="text-[14px] text-slate-300">{upd.state?.message}</span>
           </div>
         </>}
-      </Section>
+      </Section>}
     </>
   )
 }
@@ -423,6 +424,7 @@ export function WindowsPage({ s, app, edit }: PageProps) {
           onChange={(engine) => { if (engine === 'windows') void msg.run(() => api.setSaver(true)); else if (w.engine === 'windows') void msg.run(async () => { const r = await api.setSaver(false); edit({ windows: { engine } }); return r }); else edit({ windows: { engine } }) }} />
         {portable && <p className="text-[13px] text-slate-400">{saver.reason}</p>}
         {msg.view}
+        <Toggle label="Stay closed while an app window is open" hint={`The display opens by itself only when its monitor shows just the desktop, also after locking or sleep. Minimized windows do not count. The shortcut and the tray icon always open it.${w.engine === 'windows' ? ' Windows starts its screensaver without looking at this.' : ''}`} value={w.emptyOnly} onChange={(emptyOnly) => edit({ windows: { emptyOnly } })} />
         {w.engine !== 'off' && <Slider label="Idle time" min={1} max={60} value={w.idleMinutes} format={(v) => `${v} min`} onChange={(idleMinutes) => edit({ windows: { idleMinutes } })} />}
         {w.engine === 'app' && <>
           <Toggle label="Wait while a video, game or presentation is on" value={w.respectBusy} onChange={(respectBusy) => edit({ windows: { respectBusy } })} />
@@ -430,17 +432,18 @@ export function WindowsPage({ s, app, edit }: PageProps) {
           <Choice label="Close the display with" value={w.exitOn} options={[['any', 'Mouse, click or key'], ['click', 'Click or key'], ['key', 'Any key only']]} onChange={(exitOn) => edit({ windows: { exitOn } })} />
         </>}
         {w.engine === 'windows' && <Toggle label="Ask for the password afterwards" hint="Windows shows its sign-in screen when the screensaver closes." value={w.screensaverSecure} onChange={(screensaverSecure) => edit({ windows: { screensaverSecure } })} />}
-        <Toggle label="Keep the screen on while the display is showing" hint="Without this, Windows turns the screen off after its usual time. It also applies while this display is the Windows screensaver. It never holds back another password-protected screensaver." value={w.keepAwake} onChange={(keepAwake) => edit({ windows: { keepAwake } })} />
+        <Toggle label="Keep the screen on while the display is showing" hint={`Without this, Windows turns the screen off after its usual time.${portable ? '' : ' It also applies while this display is the Windows screensaver.'} It never holds back ${portable ? 'a' : 'another'} password-protected screensaver.`} value={w.keepAwake} onChange={(keepAwake) => edit({ windows: { keepAwake } })} />
       </Section>
-      <Section title="Lock and sleep" hint="Windows does not let any app draw over its lock screen, or while the PC sleeps. It does show a screensaver on a locked PC, so the button below uses that.">
+      <Section title="Lock and sleep" hint={`Windows does not let any app draw over its lock screen, or while the PC sleeps.${portable ? '' : ' It does show a screensaver on a locked PC, so the button below uses that.'}`}>
         {!portable && <Field label="Lock the PC and show the display" hint="Also in the tray menu. It turns on the Windows screensaver above, with a password. In the first few seconds Windows still lets you back in without one."><Button disabled={msg.busy} onClick={() => void msg.run(api.lockNow)}>Lock now</Button></Field>}
         <Toggle label="Show after unlocking" value={w.onUnlock} onChange={(onUnlock) => edit({ windows: { onUnlock } })} />
         <Toggle label="Open when the PC is locked" hint="After Windows + L it waits behind the lock screen, so it is there as soon as you unlock." value={w.onLock} onChange={(onLock) => edit({ windows: { onLock } })} />
         <Choice label="After sleep" value={w.onWake} options={[['restore', 'Show it again if it was open'], ['always', 'Always show it'], ['off', 'Do nothing']]} onChange={(onWake) => edit({ windows: { onWake } })} />
       </Section>
       <Section title="Starting">
-        <Toggle label="Start with Windows" value={w.autostart} onChange={(autostart) => edit({ windows: { autostart } })} />
-        {w.autostart && <Toggle label="Start quietly in the tray" value={w.startHidden} onChange={(startHidden) => edit({ windows: { startHidden } })} />}
+        {STORE ? <Field label="Start with Windows" hint="Turn on Ambient Display in the list of startup apps."><Button onClick={() => void api.openStartup()}>Open Windows settings</Button></Field>
+          : <Toggle label="Start with Windows" value={w.autostart} onChange={(autostart) => edit({ windows: { autostart } })} />}
+        {(STORE || w.autostart) && <Toggle label="Start quietly in the tray" value={w.startHidden} onChange={(startHidden) => edit({ windows: { startHidden } })} />}
         <Field label="Shortcut to open and close" hint={keyOk ? 'Works in every program. F11 always switches full screen inside the display.' : <span className="text-rose-300">Another program already uses these keys. Choose others.</span>}><Shortcut value={w.shortcut} onChange={(shortcut) => edit({ windows: { shortcut } })} /></Field>
       </Section>
       <Section title="Monitors">
@@ -500,7 +503,7 @@ export function AboutPage(_: PageProps) {
         </ul>
         <div className="flex gap-2"><Button onClick={() => void api.openLink('https://open-meteo.com/')}>Open-Meteo</Button><Button onClick={() => void api.openLink('https://openweathermap.org/')}>OpenWeatherMap</Button></div>
       </Section>
-      <Section title="Privacy"><p className="max-w-[60ch] text-[14px] text-slate-300">Settings stay on this PC. The app only contacts the weather service, the holiday source and the update address you choose.</p></Section>
+      <Section title="Privacy"><p className="max-w-[60ch] text-[14px] text-slate-300">Settings stay on this PC. The app only contacts the weather service{STORE ? ' and the holiday source' : ', the holiday source and the update address'} you choose.</p><Button onClick={() => void api.openLink(PRIVACY_URL)}>Privacy policy</Button></Section>
     </>
   )
 }
