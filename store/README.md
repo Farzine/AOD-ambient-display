@@ -11,8 +11,8 @@ npm run demo         # media/: trailer, thumbnail, screenshots, hero art, tile
 
 1. **Account.** Sign in at [Partner Center](https://partner.microsoft.com/dashboard) and open a developer account.
 2. **Name.** Create a new app (MSIX) and reserve the name `Ambient Display`. If it is taken, reserve another one.
-3. **Identity.** Open **Product management, Product identity** and copy the three values into [identity.json](identity.json):
-   `Package/Identity/Name` to `identityName`, `Package/Identity/Publisher` to `publisher`, `Package/Properties/PublisherDisplayName` to `publisherDisplayName`. `displayName` has to be the reserved name.
+3. **Identity.** Open **Product management, Product identity** and fill in all four values of [identity.json](identity.json):
+   `Package/Identity/Name` to `identityName`, `Package/Identity/Publisher` to `publisher`, `Package/Properties/PublisherDisplayName` to `publisherDisplayName`. Set `displayName` to the reserved name, letter for letter, as **Manage app names** shows it.
 4. **Package.** Run `npm run dist:store` and upload the `.appx` file. Do not sign it: Microsoft does that.
 5. **Privacy and support.** Push this repository first, so that both links work.
    - Does the app access, collect or transmit personal information? **Yes** (it sends the coordinates of the chosen city to the weather service).
